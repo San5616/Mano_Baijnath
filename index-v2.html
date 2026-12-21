@@ -1,0 +1,3179 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>अनुपस्थिति विवरणी पोर्टल — मानो बैजनाथ +2 उच्च विद्यालय, कुल्हड़िया</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <style id="dynamic-page-style">
+    @page { size: A4 landscape; margin: 6mm 6mm 6mm 6mm; }
+  </style>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --primary-soft: #dbeafe;
+      --exc: #047857;
+      --exc-soft: #d1fae5;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+
+      /* Persistent Print Typography Vars */
+      --pdf-font-size: 9pt;
+      --pdf-header-size: 12.5pt;
+      --pdf-row-height: 28px;
+      --pdf-note-size: 8.2pt;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    /* ===== TOP HEADER ===== */
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
+    }
+    .topbar-inner {
+      max-width: 1460px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.77rem;
+      color: #cbd5e1;
+    }
+    .quick-print-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    /* ===== BUTTONS ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-exc { background: var(--exc); color: #fff; }
+    .btn-exc:hover { background: #065f46; }
+    .btn-dark { background: #334155; color: #fff; border-color: #475569; }
+    .btn-dark:hover { background: #475569; }
+    .btn-light { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-light:hover { background: #f8fafc; }
+    .btn-soft { background: #e2e8f0; color: #1e293b; }
+    .btn-soft:hover { background: #cbd5e1; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .btn-danger:hover { background: #fecaca; }
+    .btn-warn { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+    .btn-sm { padding: 4px 9px; font-size: 0.76rem; border-radius: 6px; }
+    .btn-icon { padding: 3px 6px; font-size: 0.75rem; }
+
+    /* ===== MAIN TABS ===== */
+    .tabs-bar {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 62px;
+      z-index: 40;
+    }
+    .tabs-inner {
+      max-width: 1460px;
+      margin: 0 auto;
+      display: flex;
+      overflow-x: auto;
+      gap: 4px;
+      padding: 6px 12px 0;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: #eff6ff;
+      border-radius: 8px 8px 0 0;
+    }
+    .tab-btn.active.exc-tab {
+      color: var(--exc);
+      border-bottom-color: var(--exc);
+      background: #ecfdf5;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .badge-blue { background: var(--primary-soft); color: var(--primary-dark); }
+    .badge-green { background: var(--exc-soft); color: var(--exc); }
+    .badge-red { background: var(--danger-soft); color: var(--danger); }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); }
+
+    /* ===== CONTAINER ===== */
+    .container {
+      max-width: 1460px;
+      margin: 14px auto 40px;
+      padding: 0 12px;
+    }
+    .section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* ===== KPI CARDS ===== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+    }
+    .kpi-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+    }
+    .kpi-card.active-filter {
+      border: 2px solid var(--primary);
+      background: #eff6ff;
+    }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 1.45rem; font-weight: 800; margin-top: 2px; }
+    .kpi-sub { font-size: 0.71rem; color: var(--muted); }
+
+    /* ===== SETTINGS FORM GRID ===== */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 10px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .field input, .field select, .field textarea {
+      padding: 7px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 0.86rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    .field input:focus, .field select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14);
+    }
+
+    /* ===== TOOLBAR ===== */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .search-box {
+      flex: 1 1 220px;
+      padding: 8px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+      font-family: inherit;
+    }
+    .pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* ===== MASTER DIRECTORY TABLE (GENEROUS NON-CLIPPING WIDTHS) ===== */
+    .scroll-hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+    }
+    table.dir-table {
+      width: 1714px;
+      min-width: 1714px;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.83rem;
+    }
+    col.d-sl    { width: 52px; }
+    col.d-name  { width: 208px; }
+    col.d-class { width: 88px; }
+    col.d-type  { width: 96px; }
+    col.d-tid   { width: 164px; }
+    col.d-pran  { width: 154px; }
+    col.d-dojs  { width: 158px; }
+    col.d-dojc  { width: 158px; }
+    col.d-mob   { width: 134px; }
+    col.d-basic { width: 98px; }
+    col.d-hra   { width: 92px; }
+    col.d-abs   { width: 84px; }
+    col.d-route { width: 152px; }
+    col.d-edit  { width: 76px; }
+
+    table.dir-table th {
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 7px;
+      border-bottom: 2px solid var(--border);
+      border-right: 1px solid #e2e8f0;
+      white-space: nowrap;
+      font-size: 0.76rem;
+    }
+    table.dir-table td {
+      padding: 7px 6px;
+      border-bottom: 1px solid #e2e8f0;
+      border-right: 1px solid #f1f5f9;
+      vertical-align: middle;
+      background: #ffffff;
+    }
+    table.dir-table tr:hover td { background: #f8fafc; }
+    table.dir-table tr.row-transferred td {
+      background: #fef2f2;
+    }
+    table.dir-table tr.row-transferred td > * {
+      opacity: 0.85;
+    }
+    table.dir-table tr.row-incomplete td {
+      background: #fffbeb;
+    }
+    table.dir-table th:last-child,
+    table.dir-table td:last-child {
+      border-right: none;
+    }
+
+    /* Sticky SL + Name on wider screens only (so mobile users get FULL width for editing IDs/PRAN/DOJ) */
+    @media (min-width: 900px) {
+      table.dir-table th.col-sticky-1,
+      table.dir-table td.col-sticky-1 {
+        position: sticky;
+        left: 0;
+        z-index: 5;
+      }
+      table.dir-table th.col-sticky-2,
+      table.dir-table td.col-sticky-2 {
+        position: sticky;
+        left: 52px;
+        z-index: 5;
+        box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.14);
+      }
+      table.dir-table th.col-sticky-1,
+      table.dir-table th.col-sticky-2 {
+        z-index: 7;
+        background: #f8fafc;
+      }
+    }
+
+    .inline-input, .inline-select {
+      width: 100%;
+      padding: 6px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-family: inherit;
+      font-variant-numeric: tabular-nums;
+      background: #fff;
+      color: var(--text);
+      text-overflow: clip;
+    }
+    .inline-date {
+      width: 100%;
+      padding: 5px 5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.81rem;
+      font-family: inherit;
+      font-variant-numeric: tabular-nums;
+      background: #fff;
+      color: var(--text);
+      min-height: 32px;
+    }
+    .inline-input:focus, .inline-select:focus, .inline-date:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15);
+    }
+    .inline-input.missing, .inline-select.missing, .inline-date.missing {
+      border-color: #f59e0b;
+      background: #fffbeb;
+    }
+    .route-select {
+      width: 100%;
+      font-weight: 700;
+      border-width: 2px;
+      padding: 6px 6px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .route-BPSC { border-color: #2563eb; background: #eff6ff; color: #1e40af; }
+    .route-EXC { border-color: #059669; background: #ecfdf5; color: #065f46; }
+    .route-TRANSFERRED { border-color: #dc2626; background: #fef2f2; color: #991b1b; }
+
+    .teacher-name-cell {
+      font-weight: 700;
+      color: #0f172a;
+      font-size: 0.84rem;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .teacher-sub {
+      font-size: 0.71rem;
+      color: var(--muted);
+      margin-top: 2px;
+      line-height: 1.2;
+    }
+    .warn-note {
+      display: inline-block;
+      margin-top: 3px;
+      font-size: 0.69rem;
+      color: #92400e;
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      padding: 1px 5px;
+      border-radius: 5px;
+      line-height: 1.25;
+    }
+
+    /* ===== PRINT CONTROL BAR ===== */
+    .print-controls {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 4px 7px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .ctrl-group select {
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 3px 5px;
+      font-size: 0.77rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    .ctrl-val {
+      min-width: 40px;
+      text-align: center;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+
+    /* ===== OFFICIAL PDF SHEET PREVIEW ===== */
+    .sheets-viewport {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 20px;
+    }
+    .pdf-sheet {
+      width: 284mm;
+      min-height: 196mm;
+      background: #ffffff;
+      color: #000000;
+      margin: 0 auto 18px;
+      padding: 4.5mm 4.5mm 4mm 4.5mm;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.16);
+      border: 1px solid #cbd5e1;
+      font-family: 'Noto Sans Devanagari', Arial, sans-serif;
+      position: relative;
+    }
+    .pdf-sheet.paper-letter {
+      width: 266mm;
+      min-height: 202mm;
+    }
+    .page-tag {
+      position: absolute;
+      top: -11px;
+      right: 12px;
+      background: #1e293b;
+      color: #fff;
+      font-size: 0.71rem;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    table.official-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      border: 1.4px solid #000;
+      color: #000;
+    }
+    table.official-table th,
+    table.official-table td {
+      border: 1px solid #000;
+      padding: 2px 2.5px;
+      text-align: center;
+      vertical-align: middle;
+      color: #000;
+    }
+    .hdr-office {
+      font-size: calc(var(--pdf-header-size) + 2pt);
+      font-weight: 800;
+      padding: 5px 4px !important;
+      letter-spacing: 0.2px;
+    }
+    .hdr-subtitle {
+      font-size: var(--pdf-header-size);
+      font-weight: 700;
+      padding: 4px 4px !important;
+    }
+    .hdr-meta {
+      font-size: calc(var(--pdf-font-size) + 0.6pt);
+      font-weight: 700;
+      text-align: left !important;
+      padding: 4px 6px !important;
+      line-height: 1.25;
+    }
+    .hdr-meta .val-text {
+      font-weight: 600;
+      margin-left: 3px;
+    }
+    .col-hdr th {
+      font-size: clamp(5.8pt, calc(var(--pdf-font-size) - 0.6pt), 9.6pt);
+      font-weight: 700;
+      line-height: 1.15;
+      padding: 4px 2px !important;
+      background: #f8fafc;
+      white-space: normal;
+      word-break: normal;
+    }
+    .col-hdr th.nowrap-hdr {
+      white-space: nowrap;
+      letter-spacing: -0.15px;
+    }
+    .col-num td {
+      font-size: clamp(5.8pt, calc(var(--pdf-font-size) - 0.6pt), 9.4pt);
+      font-weight: 700;
+      padding: 2px !important;
+      background: #ffffff;
+    }
+    .data-row td {
+      height: var(--pdf-row-height);
+      font-size: var(--pdf-font-size);
+      font-weight: 500;
+      line-height: 1.16;
+      padding: 2px 3px;
+    }
+    .data-row td.td-name {
+      text-align: left;
+      padding: 2px 4px 2px 5px;
+      font-weight: 600;
+      white-space: normal;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+    .data-row td.td-num {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+    }
+    .data-row td.td-wrap {
+      white-space: normal;
+      word-break: break-word;
+    }
+    /* Wrapping editable cell (replaces clipping <input>!) */
+    .cell-edit {
+      width: 100%;
+      min-height: 1.15em;
+      outline: none;
+      white-space: inherit;
+      overflow: visible;
+      word-break: inherit;
+      overflow-wrap: inherit;
+      border-radius: 2px;
+    }
+    .cell-edit:focus {
+      background: #eff6ff;
+      box-shadow: inset 0 0 0 1px #2563eb;
+    }
+
+    /* Carefully tuned column widths summing to EXACTLY 100.0% */
+    col.c-sl      { width: 2.6%; }
+    col.c-name    { width: 17.6%; }
+    col.c-class   { width: 4.6%; }
+    col.c-type    { width: 4.8%; }
+    col.c-tid     { width: 11.4%; }
+    col.c-pran    { width: 10.8%; }
+    col.c-dojs    { width: 7.7%; }
+    col.c-dojc    { width: 7.7%; }
+    col.c-mob     { width: 9.0%; }
+    col.c-basic   { width: 5.5%; }
+    col.c-hra     { width: 4.9%; }
+    col.c-abs     { width: 6.2%; }
+    col.c-rem     { width: 7.2%; }
+
+    .notes-block {
+      margin-top: 7px;
+      font-size: var(--pdf-note-size);
+      line-height: 1.38;
+      color: #000;
+      text-align: left;
+    }
+    .notes-title {
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .notes-list {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .notes-list li {
+      margin-bottom: 1.5px;
+    }
+    .sign-row {
+      margin-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 18px;
+      font-size: calc(var(--pdf-note-size) + 0.6pt);
+      font-weight: 700;
+      color: #000;
+    }
+    .sign-box {
+      text-align: center;
+      min-width: 240px;
+    }
+
+    /* ===== MODAL ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 740px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+    }
+    .modal-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .modal-hdr h3 { margin: 0; font-size: 1.05rem; }
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 12px;
+      margin-top: 16px;
+    }
+
+    /* ===== TOAST ===== */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      z-index: 200;
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+      transition: all 0.22s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .hidden { display: none !important; }
+
+    /* ===== PRINT STYLES ===== */
+    @media print {
+      body {
+        background: #fff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .no-print, .topbar, .tabs-bar, .print-controls, .page-tag, .modal-backdrop, .toast {
+        display: none !important;
+      }
+      .container {
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .sheets-viewport {
+        overflow: visible !important;
+        padding: 0 !important;
+      }
+      #tab-directory { display: none !important; }
+      body.print-BPSC #tab-exc { display: none !important; }
+      body.print-BPSC #tab-bpsc { display: block !important; }
+      body.print-EXC #tab-bpsc { display: none !important; }
+      body.print-EXC #tab-exc { display: block !important; }
+
+      .pdf-sheet, .pdf-sheet.paper-letter {
+        width: 100% !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .pdf-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .col-hdr th {
+        background: #ffffff !important;
+      }
+      .cell-edit {
+        box-shadow: none !important;
+        background: transparent !important;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .tabs-bar { top: 0; position: static; }
+      .topbar { position: static; }
+      .brand h1 { font-size: 0.95rem; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>📋 अनुपस्थिति विवरणी पोर्टल (BEO कोईलवर, भोजपुर)</h1>
+        <p id="header-school-subtitle">मानो बैजनाथ +2 उच्च विद्यालय, कुल्हड़िया • BPSC (1-12) एवं विशिष्ट शिक्षक (9-12)</p>
+      </div>
+      <div class="quick-print-btns">
+        <button class="btn btn-dark" onclick="downloadUpdatedHTML()" title="अपना अपडेट किया हुआ डेटा सहित नया index.html डाउनलोड करें">📥 HTML डाउनलोड (GitHub)</button>
+        <button class="btn btn-primary" onclick="quickPrint('BPSC')">🖨️ 1-क्लिक BPSC PDF</button>
+        <button class="btn btn-exc" onclick="quickPrint('EXC')">🖨️ 1-क्लिक विशिष्ट PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN TABS -->
+  <nav class="tabs-bar no-print">
+    <div class="tabs-inner">
+      <button class="tab-btn active" id="nav-directory" onclick="switchTab('directory')">
+        👥 शिक्षक प्रोफ़ाइल एवं सूची <span class="badge badge-blue" id="cnt-tab-all">29</span>
+      </button>
+      <button class="tab-btn" id="nav-bpsc" onclick="switchTab('bpsc')">
+        📄 BPSC अनुपस्थिति विवरणी (1-12) <span class="badge badge-blue" id="cnt-tab-bpsc">20</span>
+      </button>
+      <button class="tab-btn exc-tab" id="nav-exc" onclick="switchTab('exc')">
+        📄 विशिष्ट शिक्षक विवरणी (9-12) <span class="badge badge-green" id="cnt-tab-exc">9</span>
+      </button>
+    </div>
+  </nav>
+
+  <main class="container">
+
+    <!-- ==================== TAB 1: DIRECTORY & SETTINGS ==================== -->
+    <section id="tab-directory" class="no-print">
+
+      <!-- KPI SUMMARY -->
+      <div class="kpi-grid">
+        <div class="kpi-card active-filter" id="kpi-ACTIVE" onclick="setFilter('ACTIVE')">
+          <div class="kpi-label">कुल सक्रिय शिक्षक</div>
+          <div class="kpi-val" style="color:#0f172a" id="kpi-val-active">0</div>
+          <div class="kpi-sub">e-Shikshakosh वर्तमान</div>
+        </div>
+        <div class="kpi-card" id="kpi-BPSC" onclick="setFilter('BPSC')">
+          <div class="kpi-label">BPSC शिक्षक (1-12)</div>
+          <div class="kpi-val" style="color:#1d4ed8" id="kpi-val-bpsc">0</div>
+          <div class="kpi-sub" id="kpi-sub-bpsc">2 पेज (10+10 रो)</div>
+        </div>
+        <div class="kpi-card" id="kpi-EXC" onclick="setFilter('EXC')">
+          <div class="kpi-label">विशिष्ट शिक्षक (9-12)</div>
+          <div class="kpi-val" style="color:#047857" id="kpi-val-exc">0</div>
+          <div class="kpi-sub">1 पेज में फिट</div>
+        </div>
+        <div class="kpi-card" id="kpi-INCOMPLETE" onclick="setFilter('INCOMPLETE')">
+          <div class="kpi-label">अधूरा डेटा (नए/चेक)</div>
+          <div class="kpi-val" style="color:#b45309" id="kpi-val-inc">0</div>
+          <div class="kpi-sub">PRAN/Basic/Class भरें</div>
+        </div>
+        <div class="kpi-card" id="kpi-TRANSFERRED" onclick="setFilter('TRANSFERRED')">
+          <div class="kpi-label">ट्रांसफर / बाहर</div>
+          <div class="kpi-val" style="color:#b91c1c" id="kpi-val-tr">0</div>
+          <div class="kpi-sub">PDF में शामिल नहीं</div>
+        </div>
+      </div>
+
+      <!-- SCHOOL & MONTHLY HEADER SETTINGS -->
+      <div class="section-card">
+        <div class="section-title">
+          <span>🏫 विद्यालय, संकुल एवं मासिक विवरण (दोनों PDF में अपने आप जुड़ेगा)</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <label style="font-size:0.78rem; font-weight:600; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="cfg-sync-letter" onchange="updateSettingsFromUI()" />
+              दोनों PDF में एक ही पत्रांक/दिनांक
+            </label>
+            <button class="btn btn-warn btn-sm" onclick="startNewMonth()">🗓️ नया महीना रीसेट</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label>विद्यालय का नाम</label>
+            <input type="text" id="cfg-school" oninput="updateSettingsFromUI()" />
+          </div>
+          <div class="field">
+            <label>संकुल / पंचायत का नाम (एडिट करें)</label>
+            <input type="text" id="cfg-sankul" placeholder="संकुल या पंचायत का नाम लिखें" oninput="updateSettingsFromUI()" />
+          </div>
+          <div class="field">
+            <label>प्र०अ० का नाम</label>
+            <input type="text" id="cfg-hm-name" oninput="updateSettingsFromUI()" />
+          </div>
+          <div class="field">
+            <label>प्र०अ० का मो०नं०</label>
+            <input type="text" inputmode="numeric" id="cfg-hm-mobile" oninput="updateSettingsFromUI()" />
+          </div>
+          <div class="field">
+            <label>अनुपस्थिति विवरणी माह</label>
+            <div style="display:flex; gap:6px;">
+              <select id="cfg-month-select" onchange="onMonthPresetChange()" style="flex:1">
+                <option value="जनवरी">जनवरी</option>
+                <option value="फरवरी">फरवरी</option>
+                <option value="मार्च">मार्च</option>
+                <option value="अप्रैल">अप्रैल</option>
+                <option value="मई">मई</option>
+                <option value="जून">जून</option>
+                <option value="जुलाई">जुलाई</option>
+                <option value="अगस्त">अगस्त</option>
+                <option value="सितम्बर">सितम्बर</option>
+                <option value="अक्टूबर">अक्टूबर</option>
+                <option value="नवम्बर">नवम्बर</option>
+                <option value="दिसम्बर">दिसम्बर</option>
+                <option value="JANUARY">JANUARY</option>
+                <option value="FEBRUARY">FEBRUARY</option>
+                <option value="MARCH">MARCH</option>
+                <option value="APRIL">APRIL</option>
+                <option value="MAY">MAY</option>
+                <option value="JUNE">JUNE</option>
+                <option value="JULY">JULY</option>
+                <option value="AUGUST">AUGUST</option>
+                <option value="SEPTEMBER">SEPTEMBER</option>
+                <option value="OCTOBER">OCTOBER</option>
+                <option value="NOVEMBER">NOVEMBER</option>
+                <option value="DECEMBER">DECEMBER</option>
+                <option value="__CUSTOM__">कस्टम लिखें...</option>
+              </select>
+              <input type="text" id="cfg-month-custom" placeholder="माह" style="width:95px" oninput="updateSettingsFromUI()" />
+            </div>
+          </div>
+          <div class="field">
+            <label>वर्ष (20____ के बाद के 2 अंक)</label>
+            <input type="text" inputmode="numeric" id="cfg-year" placeholder="26" maxlength="4" oninput="updateSettingsFromUI()" />
+          </div>
+          <div class="field">
+            <label>पत्रांक (BPSC PDF)</label>
+            <input type="text" id="cfg-letter-bpsc" placeholder="जैसे: 42" oninput="updateSettingsFromUI()" />
+          </div>
+          <div class="field">
+            <label>दिनांक (BPSC PDF — कैलेंडर)</label>
+            <input type="date" id="cfg-date-bpsc" onchange="updateSettingsFromUI()" />
+          </div>
+          <div class="field" id="wrap-letter-exc">
+            <label>पत्रांक (विशिष्ट PDF)</label>
+            <input type="text" id="cfg-letter-exc" placeholder="जैसे: 43" oninput="updateSettingsFromUI()" />
+          </div>
+          <div class="field" id="wrap-date-exc">
+            <label>दिनांक (विशिष्ट PDF — कैलेंडर)</label>
+            <input type="date" id="cfg-date-exc" onchange="updateSettingsFromUI()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- MASTER TEACHER DIRECTORY -->
+      <div class="section-card">
+        <div class="section-title">
+          <span>👨‍🏫 मास्टर शिक्षक सूची (दाईं ओर के ड्रॉपडाउन से BPSC / विशिष्ट / ट्रांसफर तुरंत बदलें)</span>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button class="btn btn-primary btn-sm" onclick="openModal(null)">➕ नया शिक्षक जोड़ें</button>
+            <button class="btn btn-light btn-sm" onclick="exportCSV()">📥 CSV (Google Sheet)</button>
+            <button class="btn btn-light btn-sm" onclick="exportJSON()">💾 बैकअप (JSON)</button>
+            <button class="btn btn-light btn-sm" onclick="document.getElementById('json-import').click()">📂 रीस्टोर</button>
+            <input type="file" id="json-import" accept=".json" class="hidden" onchange="importJSON(event)" />
+            <button class="btn btn-light btn-sm" onclick="document.getElementById('xlsx-import').click()">📊 नया e-Shikshakosh Excel</button>
+            <input type="file" id="xlsx-import" accept=".xlsx,.xls" class="hidden" onchange="importEShikshaExcel(event)" />
+            <button class="btn btn-danger btn-sm" onclick="resetToFactory()">↺ डिफ़ॉल्ट रीसेट</button>
+          </div>
+        </div>
+
+        <!-- SEARCH & QUICK SHORTCUTS -->
+        <div class="toolbar">
+          <input type="text" id="search-input" class="search-box" placeholder="🔍 नाम, Teacher ID, PRAN, Mobile या Subject खोजें..." oninput="renderDirectory()" />
+          <div class="filter-pills">
+            <button class="pill active" data-filter="ACTIVE" onclick="setFilter('ACTIVE')">सक्रिय (29)</button>
+            <button class="pill" data-filter="BPSC" onclick="setFilter('BPSC')">BPSC</button>
+            <button class="pill" data-filter="EXC" onclick="setFilter('EXC')">विशिष्ट</button>
+            <button class="pill" data-filter="INCOMPLETE" onclick="setFilter('INCOMPLETE')">अधूरा डेटा</button>
+            <button class="pill" data-filter="TRANSFERRED" onclick="setFilter('TRANSFERRED')">ट्रांसफर</button>
+            <button class="pill" data-filter="ALL" onclick="setFilter('ALL')">सभी (32)</button>
+          </div>
+        </div>
+
+        <!-- BULK SHORTCUTS & SORT BAR -->
+        <div class="toolbar" style="background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #e2e8f0;">
+          <span style="font-size:0.77rem; font-weight:700; color:#334155;">⚡ शॉर्टकट:</span>
+          <button class="btn btn-light btn-sm" onclick="bulkAbsenty('NIL')">सभी Absenty = NIL</button>
+          <button class="btn btn-light btn-sm" onclick="bulkAbsenty('0')">सभी Absenty = 0</button>
+          <button class="btn btn-light btn-sm" onclick="bulkAbsenty('')">Absenty खाली करें</button>
+          <button class="btn btn-light btn-sm" onclick="bulkHra('10%')">सभी HRA = 10%</button>
+          <button class="btn btn-light btn-sm" onclick="copyDojToCurrent()">DOJ Service → Current School (खाली में)</button>
+          <span style="margin-left:auto; font-size:0.77rem; font-weight:700; color:#334155;">सॉर्ट करें:</span>
+          <select id="sort-select" class="inline-select" style="width:auto;" onchange="applySort(this.value)">
+            <option value="">-- क्रम चुनें --</option>
+            <option value="name">नाम (A → Z)</option>
+            <option value="doj">DOJ वरिष्ठता (पुराने पहले)</option>
+            <option value="class_9">Class (9-10 पहले, फिर 11-12)</option>
+            <option value="class_11">Class (11-12 पहले, फिर 9-10)</option>
+            <option value="subtype">TRE-1/2/3 एवं EXC क्रम</option>
+          </select>
+        </div>
+
+        <div class="scroll-hint">
+          <span>💡 सभी कॉलम चौड़े सेट हैं — Teacher ID, PRAN, Mobile, Basic, HRA (10%) और कैलेंडर DOJ पूरे अंक के साथ साफ़ दिखेंगे।</span>
+          <span>↔ मोबाइल पर दाएँ-बाएँ स्क्रॉल करें</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="dir-table">
+            <colgroup>
+              <col class="d-sl" />
+              <col class="d-name" />
+              <col class="d-class" />
+              <col class="d-type" />
+              <col class="d-tid" />
+              <col class="d-pran" />
+              <col class="d-dojs" />
+              <col class="d-dojc" />
+              <col class="d-mob" />
+              <col class="d-basic" />
+              <col class="d-hra" />
+              <col class="d-abs" />
+              <col class="d-route" />
+              <col class="d-edit" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th class="col-sticky-1" style="text-align:center;">क्रम</th>
+                <th class="col-sticky-2">शिक्षक का नाम / विषय</th>
+                <th>CLASS</th>
+                <th>TRE / EXC</th>
+                <th>TEACHER ID</th>
+                <th>PRAN NO</th>
+                <th>DOJ Service (📅)</th>
+                <th>DOJ Current (📅)</th>
+                <th>Mobile No</th>
+                <th>Basic Pay</th>
+                <th>HRA (%)</th>
+                <th>Absenty</th>
+                <th>किस PDF में भेजें?</th>
+                <th style="text-align:center;">एडिट</th>
+              </tr>
+            </thead>
+            <tbody id="dir-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: BPSC PDF PREVIEW ==================== -->
+    <section id="tab-bpsc" class="hidden">
+      <div class="print-controls no-print" id="controls-bpsc"></div>
+      <div class="sheets-viewport" id="preview-bpsc"></div>
+    </section>
+
+    <!-- ==================== TAB 3: EXCLUSIVE PDF PREVIEW ==================== -->
+    <section id="tab-exc" class="hidden">
+      <div class="print-controls no-print" id="controls-exc"></div>
+      <div class="sheets-viewport" id="preview-exc"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== TEACHER EDIT MODAL ==================== -->
+  <div class="modal-backdrop no-print" id="teacher-modal">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h3 id="modal-title">✏️ शिक्षक प्रोफ़ाइल एडिट करें</h3>
+        <button class="btn btn-light btn-sm" onclick="closeModal()">✕ बंद करें</button>
+      </div>
+      <input type="hidden" id="m-id" />
+      <div class="form-grid">
+        <div class="field">
+          <label>शिक्षक का नाम *</label>
+          <input type="text" id="m-name" />
+        </div>
+        <div class="field">
+          <label>किस PDF में शामिल करें (Status)</label>
+          <select id="m-target" onchange="onModalTargetChange()">
+            <option value="BPSC">🟦 BPSC (1-12) PDF</option>
+            <option value="EXC">🟩 विशिष्ट शिक्षक (9-12) PDF</option>
+            <option value="TRANSFERRED">🟥 Transferred / PDF से बाहर</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>CLASS (जैसे 9-10 या 11-12)</label>
+          <select id="m-class">
+            <option value="">-- चुनें --</option>
+            <option value="1-5">1-5</option>
+            <option value="6-8">6-8</option>
+            <option value="1-8">1-8</option>
+            <option value="9-10">9-10</option>
+            <option value="11-12">11-12</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>TRE TEA (1/2/3) या EXC TEA (1/2/3/4)</label>
+          <select id="m-subtype"></select>
+        </div>
+        <div class="field">
+          <label>TEACHER ID (e-Shikshakosh)</label>
+          <input type="text" inputmode="numeric" id="m-tid" />
+        </div>
+        <div class="field">
+          <label>PRAN NO (12 अंक)</label>
+          <input type="text" inputmode="numeric" id="m-pran" />
+        </div>
+        <div class="field">
+          <label>DOJ in Service (कैलेंडर से चुनें)</label>
+          <input type="date" id="m-dojs" />
+        </div>
+        <div class="field">
+          <label>DOJ in Current School (कैलेंडर से चुनें)</label>
+          <input type="date" id="m-dojc" />
+        </div>
+        <div class="field">
+          <label>Mobile No</label>
+          <input type="text" inputmode="numeric" id="m-mob" />
+        </div>
+        <div class="field" id="m-altmob-wrap" style="display:none;">
+          <label>पुरानी Excel का वैकल्पिक मोबाइल (क्लिक कर बदलें)</label>
+          <button type="button" class="btn btn-warn btn-sm" id="m-altmob-btn" onclick="swapAltMobile()"></button>
+        </div>
+        <div class="field">
+          <label>BASIC PAY (₹)</label>
+          <input type="number" id="m-basic" oninput="autoCalcHraModal()" />
+        </div>
+        <div class="field">
+          <label>HRA % (डिफ़ॉल्ट 10%)</label>
+          <select id="m-hrapct" onchange="autoCalcHraModal()">
+            <option value="10%">10%</option>
+            <option value="5%">5%</option>
+            <option value="7.5%">7.5%</option>
+            <option value="4%">4%</option>
+            <option value="8%">8%</option>
+            <option value="0%">0%</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>HRA राशि ₹ (वैकल्पिक — सिर्फ़ रिकॉर्ड हेतु)</label>
+          <input type="number" id="m-hra" />
+        </div>
+        <div class="field">
+          <label>ABSENTY</label>
+          <input type="text" id="m-abs" placeholder="NIL या दिनों की संख्या" />
+        </div>
+        <div class="field">
+          <label>REMARKS</label>
+          <input type="text" id="m-rem" placeholder="वैकल्पिक टिप्पणी" />
+        </div>
+        <div class="field">
+          <label>Designation (पदनाम)</label>
+          <input type="text" id="m-desig" placeholder="PGT / TGT" />
+        </div>
+        <div class="field">
+          <label>Subject (विषय)</label>
+          <input type="text" id="m-subj" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger btn-sm" id="m-delete-btn" onclick="deleteTeacherFromModal()">🗑️ हमेशा के लिए हटाएँ</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-light" onclick="closeModal()">रद्द करें</button>
+          <button class="btn btn-primary" onclick="saveTeacherFromModal()">💾 सेव करें</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast no-print" id="toast"></div>
+
+  <!-- SELF-CONTAINED SEED DATA (UPDATED AUTOMATICALLY ON 'HTML डाउनलोड (GitHub)') -->
+  <script id="seed-data" type="application/json">
+{
+  "settings": {
+    "schoolName": "मानो बैजनाथ +2 उच्च विद्यालय, कुल्हड़िया",
+    "sankulName": "CRC MANO BAIJNATH HIGH (+2) SCHOOL KULHARIA",
+    "hmName": "Manoj Kumar Mishra",
+    "hmMobile": "7654330876",
+    "month": "दिसम्बर",
+    "year": "26",
+    "syncLetter": true,
+    "letterBpsc": "",
+    "dateBpsc": "21.12.2026",
+    "letterExc": "",
+    "dateExc": "21.12.2026",
+    "fontSize": 9.0,
+    "headerSize": 12.5,
+    "rowHeight": 28,
+    "rowsPerPage": 10,
+    "paperSize": "A4",
+    "hraMode": "pct",
+    "notesMode": "every",
+    "nameCase": "upper",
+    "padBlankRows": true
+  },
+  "teachers": [
+    {
+      "id": "T001",
+      "name": "ALOK KUMAR",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-1",
+      "teacherClass": "11-12",
+      "teacherId": "24141014",
+      "pran": "110159710603",
+      "dojService": "16.11.2023",
+      "dojCurrent": "",
+      "mobile": "7909056852",
+      "altMobile": "",
+      "basicPay": "34970",
+      "hra": "3497",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT MATHMETICS",
+      "subject": "MATHEMATICS",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T002",
+      "name": "AVINASH KUMAR",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-1",
+      "teacherClass": "11-12",
+      "teacherId": "24236872",
+      "pran": "110149710402",
+      "dojService": "16.11.2023",
+      "dojCurrent": "",
+      "mobile": "6200161417",
+      "altMobile": "",
+      "basicPay": "34970",
+      "hra": "3497",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT BST",
+      "subject": "Business studies",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T003",
+      "name": "BAIDYANATH MISHRA",
+      "pdfTarget": "EXC",
+      "origTarget": "EXC",
+      "subType": "1",
+      "teacherClass": "9-10",
+      "teacherId": "1710702100986",
+      "pran": "110252641602",
+      "dojService": "07.03.2007",
+      "dojCurrent": "",
+      "mobile": "9006860763",
+      "altMobile": "",
+      "basicPay": "32890",
+      "hra": "3289",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "EXCLUSIVE TEACHER",
+      "subject": "SANSKRIT",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T004",
+      "name": "DHARMENDRA KUMAR PAL",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "11-12",
+      "teacherId": "24108637",
+      "pran": "110189989623",
+      "dojService": "08.02.2024",
+      "dojCurrent": "",
+      "mobile": "9919742378",
+      "altMobile": "",
+      "basicPay": "33950",
+      "hra": "3395",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT HINDI",
+      "subject": "Hindi",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T005",
+      "name": "JAVED IQBAL",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-1",
+      "teacherClass": "11-12",
+      "teacherId": "25000396",
+      "pran": "110139712157",
+      "dojService": "16.11.2023",
+      "dojCurrent": "",
+      "mobile": "8603478933",
+      "altMobile": "",
+      "basicPay": "34970",
+      "hra": "3497",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT ZOOLOGY",
+      "subject": "ZOOLOGY",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T006",
+      "name": "KANCHAN PRASAD",
+      "pdfTarget": "EXC",
+      "origTarget": "EXC",
+      "subType": "1",
+      "teacherClass": "11-12",
+      "teacherId": "2921402100597",
+      "pran": "110252842450",
+      "dojService": "01.01.2025",
+      "dojCurrent": "",
+      "mobile": "8318649038",
+      "altMobile": "",
+      "basicPay": "32960",
+      "hra": "3296",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT HINDI",
+      "subject": "Hindi",
+      "isNew": false,
+      "note": "DOJ (01.01.2025) जाँच लें — क्या यह योगदान तिथि है?"
+    },
+    {
+      "id": "T007",
+      "name": "KRISHNA RAY",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "",
+      "teacherId": "49321456",
+      "pran": "",
+      "dojService": "",
+      "dojCurrent": "",
+      "mobile": "6201481182",
+      "altMobile": "",
+      "basicPay": "",
+      "hra": "",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "",
+      "subject": "",
+      "isNew": true,
+      "note": "e-Shikshakosh में नया जुड़ा — Class, PRAN, DOJ, Basic Pay भरें"
+    },
+    {
+      "id": "T008",
+      "name": "KUMAR RAJEEV RANJAN",
+      "pdfTarget": "EXC",
+      "origTarget": "EXC",
+      "subType": "",
+      "teacherClass": "",
+      "teacherId": "2910702100277",
+      "pran": "",
+      "dojService": "",
+      "dojCurrent": "",
+      "mobile": "8340305402",
+      "altMobile": "",
+      "basicPay": "",
+      "hra": "",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "",
+      "subject": "",
+      "isNew": true,
+      "note": "e-Shikshakosh में नया जुड़ा — Class, PRAN, DOJ, Basic Pay भरें"
+    },
+    {
+      "id": "T009",
+      "name": "MAHENDRA PRASAD",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-1",
+      "teacherClass": "11-12",
+      "teacherId": "91537789",
+      "pran": "110139711588",
+      "dojService": "18.11.2023",
+      "dojCurrent": "",
+      "mobile": "7903668552",
+      "altMobile": "",
+      "basicPay": "34970",
+      "hra": "3497",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT CHEMISTRY",
+      "subject": "CHEMISTRY",
+      "isNew": false,
+      "note": "e-Shikshakosh के अनुसार TRE-1 सेट किया गया (पुरानी Excel में TRE 2 था)"
+    },
+    {
+      "id": "T010",
+      "name": "MANOJ KUMAR MISHRA",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-1",
+      "teacherClass": "11-12",
+      "teacherId": "24266334",
+      "pran": "110139723014",
+      "dojService": "18.11.2023",
+      "dojCurrent": "",
+      "mobile": "7654330876",
+      "altMobile": "",
+      "basicPay": "34970",
+      "hra": "3497",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT POLITICAL SCIENCE",
+      "subject": "HINDI",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T011",
+      "name": "MRITUNJAY KUMAR",
+      "pdfTarget": "EXC",
+      "origTarget": "EXC",
+      "subType": "1",
+      "teacherClass": "11-12",
+      "teacherId": "3711402100620",
+      "pran": "110202701860",
+      "dojService": "26.07.2014",
+      "dojCurrent": "",
+      "mobile": "9334201198",
+      "altMobile": "",
+      "basicPay": "32960",
+      "hra": "3296",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT HISTORY",
+      "subject": "HISTORY",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T012",
+      "name": "PRITI KUMARI",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "11-12",
+      "teacherId": "24242826",
+      "pran": "110179749254",
+      "dojService": "30.08.2025",
+      "dojCurrent": "",
+      "mobile": "9334088108",
+      "altMobile": "",
+      "basicPay": "33950",
+      "hra": "3395",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT PSYCHOLOGY",
+      "subject": "PSYCHOLOGY",
+      "isNew": false,
+      "note": "DOJ (30.08.2025) जाँच लें"
+    },
+    {
+      "id": "T013",
+      "name": "PUJA VERMA",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "9-10",
+      "teacherId": "24153385",
+      "pran": "110188450666",
+      "dojService": "06.02.2024",
+      "dojCurrent": "",
+      "mobile": "9708593946",
+      "altMobile": "8809618141",
+      "basicPay": "33950",
+      "hra": "3395",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "TGT MATHMETICS",
+      "subject": "MATHS",
+      "isNew": false,
+      "note": "पुरानी Excel में मो०: 8809618141"
+    },
+    {
+      "id": "T014",
+      "name": "PUSHPA KUMARI",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-1",
+      "teacherClass": "11-12",
+      "teacherId": "24216396",
+      "pran": "110159712884",
+      "dojService": "17.11.2023",
+      "dojCurrent": "",
+      "mobile": "9263578514",
+      "altMobile": "",
+      "basicPay": "34970",
+      "hra": "3497",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT Teacher - Botany",
+      "subject": "Botany",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T015",
+      "name": "PUSHPLATA KUMARI",
+      "pdfTarget": "EXC",
+      "origTarget": "EXC",
+      "subType": "1",
+      "teacherClass": "9-10",
+      "teacherId": "2921602100130",
+      "pran": "110241995876",
+      "dojService": "03.08.2016",
+      "dojCurrent": "",
+      "mobile": "9113140757",
+      "altMobile": "",
+      "basicPay": "31930",
+      "hra": "3193",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "TGT MUSIC",
+      "subject": "Music",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T016",
+      "name": "RAJAN SINGH",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "9-10",
+      "teacherId": "24255764",
+      "pran": "110189717654",
+      "dojService": "05.02.2024",
+      "dojCurrent": "",
+      "mobile": "9889452447",
+      "altMobile": "",
+      "basicPay": "32890",
+      "hra": "3289",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "TGT ARTS",
+      "subject": "LALIT KALA",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T017",
+      "name": "RENU SINHA",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "11-12",
+      "teacherId": "24248963",
+      "pran": "110188305904",
+      "dojService": "09.02.2024",
+      "dojCurrent": "",
+      "mobile": "9430422808",
+      "altMobile": "",
+      "basicPay": "33950",
+      "hra": "3395",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT HOME SCIENCE",
+      "subject": "HOME SCIENCE",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T018",
+      "name": "SANJEET KUMAR",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "11-12",
+      "teacherId": "24162279",
+      "pran": "110189213458",
+      "dojService": "06.02.2024",
+      "dojCurrent": "",
+      "mobile": "7004984949",
+      "altMobile": "",
+      "basicPay": "33950",
+      "hra": "3395",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT PHYSICS",
+      "subject": "Physics",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T019",
+      "name": "SHAMBHU PRATAP GIRI",
+      "pdfTarget": "EXC",
+      "origTarget": "EXC",
+      "subType": "1",
+      "teacherClass": "9-10",
+      "teacherId": "2910602100143",
+      "pran": "110212780101",
+      "dojService": "04.12.2006",
+      "dojCurrent": "",
+      "mobile": "9955105379",
+      "altMobile": "",
+      "basicPay": "32890",
+      "hra": "3289",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "TGT ECONOMICS",
+      "subject": "ECONOMICS",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T020",
+      "name": "SHANKAR KUMAR",
+      "pdfTarget": "EXC",
+      "origTarget": "EXC",
+      "subType": "1",
+      "teacherClass": "9-10",
+      "teacherId": "3011402100446",
+      "pran": "110242716596",
+      "dojService": "22.06.2014",
+      "dojCurrent": "",
+      "mobile": "8409858983",
+      "altMobile": "8340719501",
+      "basicPay": "31930",
+      "hra": "3193",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "TGT SOCIAL SCIENCE",
+      "subject": "SOCIAL SCIENCE",
+      "isNew": false,
+      "note": "पुरानी Excel में मो०: 8340719501"
+    },
+    {
+      "id": "T021",
+      "name": "SHYAMLEE SWAGATA",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-1",
+      "teacherClass": "9-10",
+      "teacherId": "24186745",
+      "pran": "110129855912",
+      "dojService": "07.12.2023",
+      "dojCurrent": "",
+      "mobile": "9939078802",
+      "altMobile": "",
+      "basicPay": "32980",
+      "hra": "3293",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "TGT SCIENCE",
+      "subject": "SCIENCE",
+      "isNew": false,
+      "note": "Basic (32980) व HRA (3293) का मिलान कर लें"
+    },
+    {
+      "id": "T022",
+      "name": "SOURAV KUMAR YADAV",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-1",
+      "teacherClass": "11-12",
+      "teacherId": "24230923",
+      "pran": "110119714818",
+      "dojService": "16.11.2023",
+      "dojCurrent": "",
+      "mobile": "7004218834",
+      "altMobile": "",
+      "basicPay": "34970",
+      "hra": "3497",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT COMPUTER SCIENCE",
+      "subject": "Computer science",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T023",
+      "name": "SURUCHI KUMARI",
+      "pdfTarget": "EXC",
+      "origTarget": "EXC",
+      "subType": "1",
+      "teacherClass": "9-10",
+      "teacherId": "2921002100983",
+      "pran": "110003059728",
+      "dojService": "16.02.2010",
+      "dojCurrent": "",
+      "mobile": "9470878363",
+      "altMobile": "7766954747",
+      "basicPay": "31930",
+      "hra": "3193",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "TGT ENGLISH",
+      "subject": "English",
+      "isNew": false,
+      "note": "पुरानी Excel में मो०: 7766954747"
+    },
+    {
+      "id": "T024",
+      "name": "TEJ NARAYAN",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-3",
+      "teacherClass": "9-10",
+      "teacherId": "91421108",
+      "pran": "110189858269",
+      "dojService": "21.05.2025",
+      "dojCurrent": "",
+      "mobile": "7654306863",
+      "altMobile": "",
+      "basicPay": "31930",
+      "hra": "3193",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "TGT MATHSMATICS",
+      "subject": "Mathematics",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T025",
+      "name": "UJALA KUMARI KESHRI",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-3",
+      "teacherClass": "11-12",
+      "teacherId": "81269971",
+      "pran": "110261272253",
+      "dojService": "15.05.2025",
+      "dojCurrent": "",
+      "mobile": "8877100815",
+      "altMobile": "",
+      "basicPay": "32960",
+      "hra": "3296",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT ( Commerce )",
+      "subject": "ACCOUNTANCY",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T026",
+      "name": "UPASANA DUBEY",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "",
+      "teacherId": "24239013",
+      "pran": "",
+      "dojService": "",
+      "dojCurrent": "",
+      "mobile": "8896632030",
+      "altMobile": "",
+      "basicPay": "",
+      "hra": "",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "",
+      "subject": "",
+      "isNew": true,
+      "note": "e-Shikshakosh में नया जुड़ा — Class, PRAN, DOJ, Basic Pay भरें"
+    },
+    {
+      "id": "T027",
+      "name": "VIKASH KUMAR SINGH",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "11-12",
+      "teacherId": "24168246",
+      "pran": "110189989654",
+      "dojService": "07.02.2024",
+      "dojCurrent": "",
+      "mobile": "9576209248",
+      "altMobile": "",
+      "basicPay": "33950",
+      "hra": "3395",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT ENGLISH",
+      "subject": "English",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T028",
+      "name": "VINITA KUMARI",
+      "pdfTarget": "BPSC",
+      "origTarget": "BPSC",
+      "subType": "TRE-2",
+      "teacherClass": "11-12",
+      "teacherId": "24157408",
+      "pran": "110187586608",
+      "dojService": "07.02.2024",
+      "dojCurrent": "",
+      "mobile": "9973948510",
+      "altMobile": "",
+      "basicPay": "33950",
+      "hra": "3395",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PGT GEOGRAPHY",
+      "subject": "GEOGRAPHY",
+      "isNew": false,
+      "note": ""
+    },
+    {
+      "id": "T029",
+      "name": "YASHWANT KUMAR SINGH",
+      "pdfTarget": "EXC",
+      "origTarget": "EXC",
+      "subType": "1",
+      "teacherClass": "9-10",
+      "teacherId": "2910602101131",
+      "pran": "110241935631",
+      "dojService": "02.12.2006",
+      "dojCurrent": "",
+      "mobile": "9431685629",
+      "altMobile": "7004392121",
+      "basicPay": "32890",
+      "hra": "3289",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "",
+      "designation": "PHYSICAL TEACHER",
+      "subject": "PHYSICAL EDUCATION",
+      "isNew": false,
+      "note": "पुरानी Excel में मो०: 7004392121"
+    },
+    {
+      "id": "T030",
+      "name": "NUTAN KUMARI",
+      "pdfTarget": "TRANSFERRED",
+      "origTarget": "BPSC",
+      "subType": "TRE-3",
+      "teacherClass": "9-10",
+      "teacherId": "",
+      "pran": "110223508214",
+      "dojService": "15.05.2025",
+      "dojCurrent": "",
+      "mobile": "9835375997",
+      "altMobile": "",
+      "basicPay": "31930",
+      "hra": "3193",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "Transferred",
+      "designation": "TGT HINDI",
+      "subject": "Hindi",
+      "isNew": false,
+      "note": "नई e-Shikshakosh सूची में नहीं है (Transferred मार्क किया गया)"
+    },
+    {
+      "id": "T031",
+      "name": "RITA KUMARI",
+      "pdfTarget": "TRANSFERRED",
+      "origTarget": "EXC",
+      "subType": "1",
+      "teacherClass": "9-10",
+      "teacherId": "",
+      "pran": "110222835492",
+      "dojService": "16.10.2014",
+      "dojCurrent": "",
+      "mobile": "7209836613",
+      "altMobile": "",
+      "basicPay": "31930",
+      "hra": "3193",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "Transferred",
+      "designation": "EXCLUSIVE LIBRARIAN",
+      "subject": "LIBRARIAN",
+      "isNew": false,
+      "note": "नई e-Shikshakosh सूची में नहीं है (Transferred मार्क किया गया)"
+    },
+    {
+      "id": "T032",
+      "name": "DR. DIPTANSHU BHASKAR",
+      "pdfTarget": "TRANSFERRED",
+      "origTarget": "BPSC",
+      "subType": "TRE-1",
+      "teacherClass": "11-12",
+      "teacherId": "",
+      "pran": "110139698020",
+      "dojService": "16.11.2023",
+      "dojCurrent": "",
+      "mobile": "9525373351",
+      "altMobile": "",
+      "basicPay": "34969",
+      "hra": "2623",
+      "hraPct": "10%",
+      "absenty": "NIL",
+      "remarks": "Transferred",
+      "designation": "PGT SANSKRIT",
+      "subject": "Sanskrit",
+      "isNew": false,
+      "note": "नई e-Shikshakosh सूची में नहीं है (Transferred मार्क किया गया)"
+    }
+  ]
+}
+  </script>
+
+  <script>
+    const STORAGE_KEY = 'koilwar_absentee_portal_v2';
+    const LEGACY_STORAGE_KEY = 'koilwar_absentee_portal_v1';
+
+    const SEED_PAYLOAD = JSON.parse(document.getElementById('seed-data').textContent);
+    const DEFAULT_SETTINGS = SEED_PAYLOAD.settings;
+    const DEFAULT_TEACHERS = SEED_PAYLOAD.teachers;
+
+    let state = {
+      settings: { ...DEFAULT_SETTINGS },
+      teachers: JSON.parse(JSON.stringify(DEFAULT_TEACHERS)),
+      activeTab: 'directory',
+      filter: 'ACTIVE'
+    };
+
+    /* ===== DATE CONVERSION HELPERS (DD.MM.YYYY <-> YYYY-MM-DD) ===== */
+    function toISODate(ddmmyyyy) {
+      if (!ddmmyyyy) return '';
+      const s = String(ddmmyyyy).trim();
+      const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (iso) return s;
+      const m = s.match(/^(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2,4})$/);
+      if (!m) return '';
+      const y = m[3].length === 2 ? ('20' + m[3]) : m[3];
+      return `${y}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+    }
+
+    function fromISODate(yyyymmdd) {
+      if (!yyyymmdd) return '';
+      const m = String(yyyymmdd).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return String(yyyymmdd).trim();
+      return `${m[3]}.${m[2]}.${m[1]}`;
+    }
+
+    /* ===== STORAGE (WITH SEAMLESS v1 -> v2 MIGRATION) ===== */
+    function loadState() {
+      try {
+        const rawV2 = localStorage.getItem(STORAGE_KEY);
+        if (rawV2) {
+          const parsed = JSON.parse(rawV2);
+          if (parsed && Array.isArray(parsed.teachers) && parsed.teachers.length > 0) {
+            state.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+            state.teachers = parsed.teachers.map(t => ({ ...t, hraPct: t.hraPct || '10%' }));
+            return;
+          }
+        }
+        // Seamless one-time migration from v1 so user keeps entered letter nos / filled teachers
+        const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (rawV1) {
+          const parsed = JSON.parse(rawV1);
+          if (parsed && Array.isArray(parsed.teachers) && parsed.teachers.length > 0) {
+            const oldSet = parsed.settings || {};
+            state.settings = {
+              ...DEFAULT_SETTINGS,
+              ...oldSet,
+              // Upgrade defaults specifically requested in v2
+              hraMode: 'pct',
+              fontSize: (oldSet.fontSize && oldSet.fontSize !== 10.5) ? oldSet.fontSize : DEFAULT_SETTINGS.fontSize,
+              headerSize: (oldSet.headerSize && oldSet.headerSize !== 13.5) ? oldSet.headerSize : DEFAULT_SETTINGS.headerSize,
+              rowHeight: (oldSet.rowHeight && oldSet.rowHeight !== 29) ? oldSet.rowHeight : DEFAULT_SETTINGS.rowHeight,
+            };
+            state.teachers = parsed.teachers.map(t => ({
+              ...t,
+              hraPct: '10%' // Pre-fill 10% across all rows per request
+            }));
+            saveState();
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Storage load error:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          settings: state.settings,
+          teachers: state.teachers
+        }));
+      } catch (e) {
+        console.warn('Storage save error:', e);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ===== SETTINGS UI ===== */
+    function syncSettingsToUI() {
+      const s = state.settings;
+      document.getElementById('cfg-school').value = s.schoolName;
+      document.getElementById('cfg-sankul').value = s.sankulName;
+      document.getElementById('cfg-hm-name').value = s.hmName;
+      document.getElementById('cfg-hm-mobile').value = s.hmMobile;
+      document.getElementById('cfg-year').value = s.year;
+      document.getElementById('cfg-sync-letter').checked = !!s.syncLetter;
+      document.getElementById('cfg-letter-bpsc').value = s.letterBpsc;
+      document.getElementById('cfg-date-bpsc').value = toISODate(s.dateBpsc);
+      document.getElementById('cfg-letter-exc').value = s.syncLetter ? s.letterBpsc : s.letterExc;
+      document.getElementById('cfg-date-exc').value = toISODate(s.syncLetter ? s.dateBpsc : s.dateExc);
+
+      const mSel = document.getElementById('cfg-month-select');
+      const mCust = document.getElementById('cfg-month-custom');
+      const opts = Array.from(mSel.options).map(o => o.value);
+      if (opts.includes(s.month)) {
+        mSel.value = s.month;
+        mCust.value = s.month;
+      } else {
+        mSel.value = '__CUSTOM__';
+        mCust.value = s.month;
+      }
+
+      document.getElementById('wrap-letter-exc').style.opacity = s.syncLetter ? '0.55' : '1';
+      document.getElementById('wrap-date-exc').style.opacity = s.syncLetter ? '0.55' : '1';
+      document.getElementById('cfg-letter-exc').disabled = !!s.syncLetter;
+      document.getElementById('cfg-date-exc').disabled = !!s.syncLetter;
+      document.getElementById('header-school-subtitle').textContent =
+        `${s.schoolName} • BPSC (1-12) एवं विशिष्ट शिक्षक (9-12)`;
+
+      applyTypographyVars();
+    }
+
+    function onMonthPresetChange() {
+      const val = document.getElementById('cfg-month-select').value;
+      if (val !== '__CUSTOM__') {
+        document.getElementById('cfg-month-custom').value = val;
+      }
+      updateSettingsFromUI();
+    }
+
+    function updateSettingsFromUI() {
+      const s = state.settings;
+      s.schoolName = document.getElementById('cfg-school').value;
+      s.sankulName = document.getElementById('cfg-sankul').value;
+      s.hmName = document.getElementById('cfg-hm-name').value;
+      s.hmMobile = document.getElementById('cfg-hm-mobile').value;
+      s.month = document.getElementById('cfg-month-custom').value;
+      s.year = document.getElementById('cfg-year').value;
+      s.syncLetter = document.getElementById('cfg-sync-letter').checked;
+      s.letterBpsc = document.getElementById('cfg-letter-bpsc').value;
+      s.dateBpsc = fromISODate(document.getElementById('cfg-date-bpsc').value);
+      if (s.syncLetter) {
+        s.letterExc = s.letterBpsc;
+        s.dateExc = s.dateBpsc;
+        document.getElementById('cfg-letter-exc').value = s.letterExc;
+        document.getElementById('cfg-date-exc').value = toISODate(s.dateExc);
+      } else {
+        s.letterExc = document.getElementById('cfg-letter-exc').value;
+        s.dateExc = fromISODate(document.getElementById('cfg-date-exc').value);
+      }
+      document.getElementById('wrap-letter-exc').style.opacity = s.syncLetter ? '0.55' : '1';
+      document.getElementById('wrap-date-exc').style.opacity = s.syncLetter ? '0.55' : '1';
+      document.getElementById('cfg-letter-exc').disabled = !!s.syncLetter;
+      document.getElementById('cfg-date-exc').disabled = !!s.syncLetter;
+      document.getElementById('header-school-subtitle').textContent =
+        `${s.schoolName} • BPSC (1-12) एवं विशिष्ट शिक्षक (9-12)`;
+      saveState();
+      if (state.activeTab === 'bpsc') renderPDF('BPSC');
+      if (state.activeTab === 'exc') renderPDF('EXC');
+    }
+
+    function applyTypographyVars() {
+      const s = state.settings;
+      const root = document.documentElement.style;
+      root.setProperty('--pdf-font-size', s.fontSize + 'pt');
+      root.setProperty('--pdf-header-size', s.headerSize + 'pt');
+      root.setProperty('--pdf-row-height', s.rowHeight + 'px');
+      root.setProperty('--pdf-note-size', Math.max(7.2, (s.fontSize - 0.8)).toFixed(1) + 'pt');
+
+      const pageCss = document.getElementById('dynamic-page-style');
+      pageCss.textContent = `@page { size: ${s.paperSize === 'Letter' ? 'letter' : 'A4'} landscape; margin: 6mm 6mm 6mm 6mm; }`;
+    }
+
+    /* ===== KPI & COUNTS ===== */
+    function isIncomplete(t) {
+      if (t.pdfTarget === 'TRANSFERRED') return false;
+      return !t.teacherClass || !t.pran || !t.dojService || !t.basicPay || !t.teacherId;
+    }
+
+    function updateCounts() {
+      const bpsc = state.teachers.filter(t => t.pdfTarget === 'BPSC');
+      const exc = state.teachers.filter(t => t.pdfTarget === 'EXC');
+      const tr = state.teachers.filter(t => t.pdfTarget === 'TRANSFERRED');
+      const inc = state.teachers.filter(t => isIncomplete(t));
+      const active = bpsc.length + exc.length;
+
+      document.getElementById('cnt-tab-all').textContent = active;
+      document.getElementById('cnt-tab-bpsc').textContent = bpsc.length;
+      document.getElementById('cnt-tab-exc').textContent = exc.length;
+
+      document.getElementById('kpi-val-active').textContent = active;
+      document.getElementById('kpi-val-bpsc').textContent = bpsc.length;
+      document.getElementById('kpi-val-exc').textContent = exc.length;
+      document.getElementById('kpi-val-inc').textContent = inc.length;
+      document.getElementById('kpi-val-tr').textContent = tr.length;
+
+      const rpp = Number(state.settings.rowsPerPage) || 10;
+      const bPages = Math.max(1, Math.ceil(bpsc.length / rpp));
+      document.getElementById('kpi-sub-bpsc').textContent = `${bPages} पेज (${rpp} रो/पेज)`;
+
+      document.querySelector('[data-filter="ACTIVE"]').textContent = `सक्रिय (${active})`;
+      document.querySelector('[data-filter="BPSC"]').textContent = `BPSC (${bpsc.length})`;
+      document.querySelector('[data-filter="EXC"]').textContent = `विशिष्ट (${exc.length})`;
+      document.querySelector('[data-filter="INCOMPLETE"]').textContent = `अधूरा डेटा (${inc.length})`;
+      document.querySelector('[data-filter="TRANSFERRED"]').textContent = `ट्रांसफर (${tr.length})`;
+      document.querySelector('[data-filter="ALL"]').textContent = `सभी (${state.teachers.length})`;
+    }
+
+    /* ===== FILTER & DIRECTORY ===== */
+    function setFilter(f) {
+      state.filter = f;
+      document.querySelectorAll('.pill').forEach(p => {
+        p.classList.toggle('active', p.dataset.filter === f);
+      });
+      document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('active-filter'));
+      const kpiEl = document.getElementById('kpi-' + f);
+      if (kpiEl) kpiEl.classList.add('active-filter');
+      renderDirectory();
+    }
+
+    function getSubtypeOptions(target, currentVal) {
+      const opts = target === 'EXC'
+        ? ['', '1', '2', '3', '4']
+        : ['', 'TRE-1', 'TRE-2', 'TRE-3'];
+      return opts.map(v => {
+        const lbl = v === '' ? '--' : (target === 'EXC' ? `EXC-${v}` : v);
+        return `<option value="${esc(v)}" ${v === currentVal ? 'selected' : ''}>${lbl}</option>`;
+      }).join('');
+    }
+
+    function getHraPctOptions(currentVal) {
+      const base = ['10%', '5%', '7.5%', '8%', '4%', '0%'];
+      const cur = currentVal || '10%';
+      const opts = base.includes(cur) ? base : [cur, ...base];
+      return opts.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('')
+        + `<option value="__CUSTOM__">कस्टम %</option>`;
+    }
+
+    function renderDirectory() {
+      updateCounts();
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const list = state.teachers.filter(t => {
+        if (state.filter === 'ACTIVE' && t.pdfTarget === 'TRANSFERRED') return false;
+        if (state.filter === 'BPSC' && t.pdfTarget !== 'BPSC') return false;
+        if (state.filter === 'EXC' && t.pdfTarget !== 'EXC') return false;
+        if (state.filter === 'TRANSFERRED' && t.pdfTarget !== 'TRANSFERRED') return false;
+        if (state.filter === 'INCOMPLETE' && !isIncomplete(t)) return false;
+
+        if (q) {
+          const hay = `${t.name} ${t.teacherId} ${t.pran} ${t.mobile} ${t.subject} ${t.designation} ${t.subType}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('dir-tbody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="14" style="text-align:center; padding:24px; color:#64748b;">कोई शिक्षक नहीं मिला।</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((t, idx) => {
+        const inc = isIncomplete(t);
+        const rowCls = t.pdfTarget === 'TRANSFERRED'
+          ? 'row-transferred'
+          : (inc ? 'row-incomplete' : '');
+        const subInfo = [t.designation, t.subject].filter(Boolean).join(' • ');
+        const effTarget = t.pdfTarget === 'TRANSFERRED' ? (t.origTarget || 'BPSC') : t.pdfTarget;
+        const dojServiceISO = toISODate(t.dojService);
+        const dojCurrentISO = toISODate(t.dojCurrent);
+
+        return `<tr class="${rowCls}">
+          <td class="col-sticky-1" style="text-align:center;">
+            <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
+              <strong style="font-size:0.79rem;">${idx + 1}</strong>
+              <div style="display:flex; gap:2px;">
+                <button class="btn btn-light btn-icon" title="ऊपर ले जाएँ" onclick="moveTeacher('${t.id}', -1)">↑</button>
+                <button class="btn btn-light btn-icon" title="नीचे ले जाएँ" onclick="moveTeacher('${t.id}', 1)">↓</button>
+              </div>
+            </div>
+          </td>
+          <td class="col-sticky-2">
+            <div class="teacher-name-cell">${esc(t.name)}</div>
+            ${subInfo ? `<div class="teacher-sub">${esc(subInfo)}</div>` : ''}
+            ${t.isNew ? `<span class="badge badge-warn" style="margin-top:2px;">नया जुड़ा</span>` : ''}
+            ${t.note ? `<div class="warn-note">${esc(t.note)}</div>` : ''}
+          </td>
+          <td>
+            <select class="inline-select ${!t.teacherClass && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" onchange="patchTeacher('${t.id}', 'teacherClass', this.value)">
+              <option value="" ${!t.teacherClass ? 'selected' : ''}>--</option>
+              <option value="1-5" ${t.teacherClass === '1-5' ? 'selected' : ''}>1-5</option>
+              <option value="6-8" ${t.teacherClass === '6-8' ? 'selected' : ''}>6-8</option>
+              <option value="1-8" ${t.teacherClass === '1-8' ? 'selected' : ''}>1-8</option>
+              <option value="9-10" ${t.teacherClass === '9-10' ? 'selected' : ''}>9-10</option>
+              <option value="11-12" ${t.teacherClass === '11-12' ? 'selected' : ''}>11-12</option>
+            </select>
+          </td>
+          <td>
+            <select class="inline-select" onchange="patchTeacher('${t.id}', 'subType', this.value)">
+              ${getSubtypeOptions(effTarget, t.subType)}
+            </select>
+          </td>
+          <td>
+            <input type="text" inputmode="numeric" class="inline-input ${!t.teacherId && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${esc(t.teacherId)}" placeholder="Teacher ID" oninput="patchTeacher('${t.id}', 'teacherId', this.value)" />
+          </td>
+          <td>
+            <input type="text" inputmode="numeric" class="inline-input ${!t.pran && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${esc(t.pran)}" placeholder="12-अंक PRAN" oninput="patchTeacher('${t.id}', 'pran', this.value)" />
+          </td>
+          <td>
+            <input type="date" class="inline-date ${!t.dojService && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${esc(dojServiceISO)}" onchange="patchDateTeacher('${t.id}', 'dojService', this.value)" />
+          </td>
+          <td>
+            <input type="date" class="inline-date" value="${esc(dojCurrentISO)}" onchange="patchDateTeacher('${t.id}', 'dojCurrent', this.value)" />
+          </td>
+          <td>
+            <input type="text" inputmode="numeric" class="inline-input" value="${esc(t.mobile)}" placeholder="Mobile No" oninput="patchTeacher('${t.id}', 'mobile', this.value)" />
+          </td>
+          <td>
+            <input type="text" inputmode="numeric" class="inline-input ${!t.basicPay && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${esc(t.basicPay)}" placeholder="Basic" oninput="patchTeacher('${t.id}', 'basicPay', this.value)" />
+          </td>
+          <td>
+            <select class="inline-select" onchange="patchHraPct('${t.id}', this)">
+              ${getHraPctOptions(t.hraPct || '10%')}
+            </select>
+          </td>
+          <td>
+            <input type="text" class="inline-input" value="${esc(t.absenty)}" placeholder="NIL" oninput="patchTeacher('${t.id}', 'absenty', this.value)" />
+          </td>
+          <td>
+            <select class="route-select route-${t.pdfTarget}" onchange="changePdfRoute('${t.id}', this.value)">
+              <option value="BPSC" ${t.pdfTarget === 'BPSC' ? 'selected' : ''}>🟦 BPSC PDF</option>
+              <option value="EXC" ${t.pdfTarget === 'EXC' ? 'selected' : ''}>🟩 विशिष्ट PDF</option>
+              <option value="TRANSFERRED" ${t.pdfTarget === 'TRANSFERRED' ? 'selected' : ''}>🟥 Transferred</option>
+            </select>
+          </td>
+          <td style="text-align:center;">
+            <button class="btn btn-soft btn-sm" onclick="openModal('${t.id}')">✏️ एडिट</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function patchTeacher(id, field, val) {
+      const t = state.teachers.find(x => x.id === id);
+      if (!t) return;
+      t[field] = String(val ?? '').trim();
+      if (field === 'basicPay' && t.basicPay) {
+        const pctNum = parseFloat(t.hraPct) || 10;
+        t.hra = String(Math.round(Number(t.basicPay) * pctNum / 100));
+      }
+      saveState();
+      updateCounts();
+    }
+
+    function patchDateTeacher(id, field, isoVal) {
+      const t = state.teachers.find(x => x.id === id);
+      if (!t) return;
+      t[field] = fromISODate(isoVal);
+      saveState();
+      updateCounts();
+      renderDirectory();
+    }
+
+    function patchHraPct(id, selEl) {
+      const t = state.teachers.find(x => x.id === id);
+      if (!t) return;
+      let val = selEl.value;
+      if (val === '__CUSTOM__') {
+        const custom = prompt('कस्टम HRA प्रतिशत लिखें (जैसे: 6% या 7.5%):', t.hraPct || '10%');
+        if (custom === null || !custom.trim()) {
+          selEl.value = t.hraPct || '10%';
+          return;
+        }
+        val = custom.trim();
+        if (!val.endsWith('%') && !isNaN(Number(val))) val += '%';
+      }
+      t.hraPct = val;
+      if (t.basicPay) {
+        const pctNum = parseFloat(val);
+        if (!isNaN(pctNum)) t.hra = String(Math.round(Number(t.basicPay) * pctNum / 100));
+      }
+      saveState();
+      renderDirectory();
+      showToast(`${t.name}: HRA = ${val}`);
+    }
+
+    function changePdfRoute(id, newTarget) {
+      const t = state.teachers.find(x => x.id === id);
+      if (!t) return;
+      t.pdfTarget = newTarget;
+      if (newTarget === 'BPSC') {
+        t.origTarget = 'BPSC';
+        if (!['TRE-1', 'TRE-2', 'TRE-3'].includes(t.subType)) t.subType = 'TRE-1';
+        if (t.remarks === 'Transferred') t.remarks = '';
+        showToast(`${t.name} → BPSC PDF में शिफ्ट किया गया`);
+      } else if (newTarget === 'EXC') {
+        t.origTarget = 'EXC';
+        if (!['1', '2', '3', '4'].includes(t.subType)) t.subType = '1';
+        if (t.remarks === 'Transferred') t.remarks = '';
+        showToast(`${t.name} → विशिष्ट शिक्षक PDF में शिफ्ट किया गया`);
+      } else {
+        showToast(`${t.name} → Transferred (PDF से बाहर)`);
+      }
+      saveState();
+      renderDirectory();
+    }
+
+    function moveTeacher(id, delta) {
+      const idx = state.teachers.findIndex(x => x.id === id);
+      if (idx < 0) return;
+      const targetGroup = state.teachers[idx].pdfTarget;
+      let swapIdx = idx + delta;
+      while (swapIdx >= 0 && swapIdx < state.teachers.length && state.teachers[swapIdx].pdfTarget !== targetGroup) {
+        swapIdx += delta;
+      }
+      if (swapIdx < 0 || swapIdx >= state.teachers.length) return;
+      const tmp = state.teachers[idx];
+      state.teachers[idx] = state.teachers[swapIdx];
+      state.teachers[swapIdx] = tmp;
+      saveState();
+      renderDirectory();
+    }
+
+    /* ===== BULK SHORTCUTS & SORTING ===== */
+    function bulkAbsenty(val) {
+      state.teachers.forEach(t => {
+        if (t.pdfTarget !== 'TRANSFERRED') t.absenty = val;
+      });
+      saveState();
+      renderDirectory();
+      if (state.activeTab === 'bpsc') renderPDF('BPSC');
+      if (state.activeTab === 'exc') renderPDF('EXC');
+      showToast(val ? `सभी सक्रिय शिक्षकों का Absenty "${val}" सेट किया गया` : 'सभी का Absenty खाली किया गया');
+    }
+
+    function bulkHra(pct) {
+      state.teachers.forEach(t => {
+        t.hraPct = pct;
+        if (t.basicPay) {
+          const n = parseFloat(pct);
+          if (!isNaN(n)) t.hra = String(Math.round(Number(t.basicPay) * n / 100));
+        }
+      });
+      saveState();
+      renderDirectory();
+      if (state.activeTab === 'bpsc') renderPDF('BPSC');
+      if (state.activeTab === 'exc') renderPDF('EXC');
+      showToast(`सभी शिक्षकों का HRA "${pct}" सेट किया गया`);
+    }
+
+    function copyDojToCurrent() {
+      let count = 0;
+      state.teachers.forEach(t => {
+        if (t.pdfTarget !== 'TRANSFERRED' && !t.dojCurrent && t.dojService) {
+          t.dojCurrent = t.dojService;
+          count++;
+        }
+      });
+      saveState();
+      renderDirectory();
+      showToast(`${count} शिक्षकों का DOJ Service → Current School में कॉपी किया गया`);
+    }
+
+    function startNewMonth() {
+      if (!confirm('क्या आप नया महीना शुरू करना चाहते हैं?\n(पत्रांक, दिनांक खाली होंगे और सभी का Absenty "NIL" हो जाएगा — बाकी सभी शिक्षक डेटा सुरक्षित रहेगा।)')) return;
+      state.settings.letterBpsc = '';
+      state.settings.letterExc = '';
+      state.settings.dateBpsc = '';
+      state.settings.dateExc = '';
+      state.teachers.forEach(t => {
+        if (t.pdfTarget !== 'TRANSFERRED') {
+          t.absenty = 'NIL';
+          t.remarks = '';
+        }
+      });
+      saveState();
+      syncSettingsToUI();
+      renderDirectory();
+      showToast('नया महीना रीसेट हो गया — अब नया माह और पत्रांक चुनें');
+    }
+
+    function parseIndianDate(str) {
+      if (!str) return 99999999;
+      const m = String(str).match(/(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2,4})/);
+      if (!m) return 99999999;
+      const y = m[3].length === 2 ? Number('20' + m[3]) : Number(m[3]);
+      return y * 10000 + Number(m[2]) * 100 + Number(m[1]);
+    }
+
+    function applySort(mode) {
+      if (!mode) return;
+      const classRank = (c, elevenFirst) => {
+        const order = elevenFirst ? ['11-12', '9-10', '6-8', '1-8', '1-5', ''] : ['1-5', '1-8', '6-8', '9-10', '11-12', ''];
+        const i = order.indexOf(c || '');
+        return i === -1 ? 99 : i;
+      };
+      state.teachers.sort((a, b) => {
+        if ((a.pdfTarget === 'TRANSFERRED') !== (b.pdfTarget === 'TRANSFERRED')) {
+          return a.pdfTarget === 'TRANSFERRED' ? 1 : -1;
+        }
+        if (mode === 'name') return a.name.localeCompare(b.name);
+        if (mode === 'doj') return parseIndianDate(a.dojService) - parseIndianDate(b.dojService);
+        if (mode === 'class_9') {
+          const d = classRank(a.teacherClass, false) - classRank(b.teacherClass, false);
+          return d !== 0 ? d : a.name.localeCompare(b.name);
+        }
+        if (mode === 'class_11') {
+          const d = classRank(a.teacherClass, true) - classRank(b.teacherClass, true);
+          return d !== 0 ? d : a.name.localeCompare(b.name);
+        }
+        if (mode === 'subtype') {
+          const d = (a.subType || 'ZZ').localeCompare(b.subType || 'ZZ');
+          return d !== 0 ? d : a.name.localeCompare(b.name);
+        }
+        return 0;
+      });
+      document.getElementById('sort-select').value = '';
+      saveState();
+      renderDirectory();
+      showToast('शिक्षकों का क्रम अपडेट किया गया');
+    }
+
+    /* ===== MODAL ===== */
+    let editingAltMobile = '';
+
+    function populateModalSubtype(target, val) {
+      const sel = document.getElementById('m-subtype');
+      sel.innerHTML = getSubtypeOptions(target === 'TRANSFERRED' ? 'BPSC' : target, val);
+    }
+
+    function onModalTargetChange() {
+      const target = document.getElementById('m-target').value;
+      populateModalSubtype(target, target === 'EXC' ? '1' : 'TRE-1');
+    }
+
+    function openModal(id) {
+      const modal = document.getElementById('teacher-modal');
+      const delBtn = document.getElementById('m-delete-btn');
+      const altWrap = document.getElementById('m-altmob-wrap');
+      editingAltMobile = '';
+
+      if (id) {
+        const t = state.teachers.find(x => x.id === id);
+        if (!t) return;
+        document.getElementById('modal-title').textContent = `✏️ प्रोफ़ाइल एडिट — ${t.name}`;
+        document.getElementById('m-id').value = t.id;
+        document.getElementById('m-name').value = t.name;
+        document.getElementById('m-target').value = t.pdfTarget;
+        document.getElementById('m-class').value = t.teacherClass || '';
+        populateModalSubtype(t.pdfTarget === 'TRANSFERRED' ? (t.origTarget || 'BPSC') : t.pdfTarget, t.subType || '');
+        document.getElementById('m-tid').value = t.teacherId || '';
+        document.getElementById('m-pran').value = t.pran || '';
+        document.getElementById('m-dojs').value = toISODate(t.dojService);
+        document.getElementById('m-dojc').value = toISODate(t.dojCurrent);
+        document.getElementById('m-mob').value = t.mobile || '';
+        document.getElementById('m-basic').value = t.basicPay || '';
+        document.getElementById('m-hrapct').value = t.hraPct || '10%';
+        document.getElementById('m-hra').value = t.hra || '';
+        document.getElementById('m-abs').value = t.absenty || '';
+        document.getElementById('m-rem').value = t.remarks || '';
+        document.getElementById('m-desig').value = t.designation || '';
+        document.getElementById('m-subj').value = t.subject || '';
+        delBtn.style.display = 'inline-flex';
+        if (t.altMobile) {
+          editingAltMobile = t.altMobile;
+          altWrap.style.display = 'flex';
+          document.getElementById('m-altmob-btn').textContent = `🔄 पुराना नंबर लगाएँ: ${t.altMobile}`;
+        } else {
+          altWrap.style.display = 'none';
+        }
+      } else {
+        document.getElementById('modal-title').textContent = '➕ नया शिक्षक जोड़ें';
+        document.getElementById('m-id').value = '';
+        document.getElementById('m-name').value = '';
+        document.getElementById('m-target').value = 'BPSC';
+        document.getElementById('m-class').value = '9-10';
+        populateModalSubtype('BPSC', 'TRE-3');
+        document.getElementById('m-tid').value = '';
+        document.getElementById('m-pran').value = '';
+        document.getElementById('m-dojs').value = '';
+        document.getElementById('m-dojc').value = '';
+        document.getElementById('m-mob').value = '';
+        document.getElementById('m-basic').value = '';
+        document.getElementById('m-hrapct').value = '10%';
+        document.getElementById('m-hra').value = '';
+        document.getElementById('m-abs').value = 'NIL';
+        document.getElementById('m-rem').value = '';
+        document.getElementById('m-desig').value = '';
+        document.getElementById('m-subj').value = '';
+        delBtn.style.display = 'none';
+        altWrap.style.display = 'none';
+      }
+      modal.classList.add('open');
+    }
+
+    function swapAltMobile() {
+      if (!editingAltMobile) return;
+      const cur = document.getElementById('m-mob').value;
+      document.getElementById('m-mob').value = editingAltMobile;
+      editingAltMobile = cur;
+      document.getElementById('m-altmob-btn').textContent = `🔄 बदलें: ${editingAltMobile}`;
+    }
+
+    function autoCalcHraModal() {
+      const b = Number(document.getElementById('m-basic').value);
+      const p = parseFloat(document.getElementById('m-hrapct').value);
+      if (b > 0 && !isNaN(p)) {
+        document.getElementById('m-hra').value = Math.round(b * p / 100);
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('teacher-modal').classList.remove('open');
+    }
+
+    function saveTeacherFromModal() {
+      const name = document.getElementById('m-name').value.trim();
+      if (!name) {
+        alert('कृपया शिक्षक का नाम लिखें।');
+        return;
+      }
+      const id = document.getElementById('m-id').value;
+      const target = document.getElementById('m-target').value;
+      const payload = {
+        name,
+        pdfTarget: target,
+        origTarget: target === 'TRANSFERRED' ? 'BPSC' : target,
+        teacherClass: document.getElementById('m-class').value,
+        subType: document.getElementById('m-subtype').value,
+        teacherId: document.getElementById('m-tid').value.trim(),
+        pran: document.getElementById('m-pran').value.trim(),
+        dojService: fromISODate(document.getElementById('m-dojs').value),
+        dojCurrent: fromISODate(document.getElementById('m-dojc').value),
+        mobile: document.getElementById('m-mob').value.trim(),
+        basicPay: document.getElementById('m-basic').value.trim(),
+        hraPct: document.getElementById('m-hrapct').value || '10%',
+        hra: document.getElementById('m-hra').value.trim(),
+        absenty: document.getElementById('m-abs').value.trim(),
+        remarks: document.getElementById('m-rem').value.trim(),
+        designation: document.getElementById('m-desig').value.trim(),
+        subject: document.getElementById('m-subj').value.trim(),
+      };
+
+      if (id) {
+        const t = state.teachers.find(x => x.id === id);
+        if (t) {
+          Object.assign(t, payload);
+          t.isNew = false;
+          t.altMobile = editingAltMobile;
+          if (!isIncomplete(t) && t.note && t.note.includes('नया जुड़ा')) t.note = '';
+        }
+        showToast(`${name} की प्रोफ़ाइल अपडेट हो गई`);
+      } else {
+        state.teachers.push({
+          id: 'T' + Date.now(),
+          ...payload,
+          altMobile: '',
+          isNew: false,
+          note: ''
+        });
+        showToast(`${name} को सूची में जोड़ा गया`);
+      }
+      saveState();
+      closeModal();
+      renderDirectory();
+      if (state.activeTab === 'bpsc') renderPDF('BPSC');
+      if (state.activeTab === 'exc') renderPDF('EXC');
+    }
+
+    function deleteTeacherFromModal() {
+      const id = document.getElementById('m-id').value;
+      const t = state.teachers.find(x => x.id === id);
+      if (!t) return;
+      if (!confirm(`क्या आप वाकई "${t.name}" को सूची से हटाना चाहते हैं?\n(केवल PDF से बाहर रखने के लिए इसे "Transferred" चुनना बेहतर है।)`)) return;
+      state.teachers = state.teachers.filter(x => x.id !== id);
+      saveState();
+      closeModal();
+      renderDirectory();
+      showToast(`${t.name} को हटा दिया गया`);
+    }
+
+    /* ===== TABS & PDF RENDERING ===== */
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['directory', 'bpsc', 'exc'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('nav-' + t).classList.toggle('active', t === tab);
+      });
+      if (tab === 'bpsc') renderPDF('BPSC');
+      if (tab === 'exc') renderPDF('EXC');
+    }
+
+    function buildPrintControlBar(type) {
+      const s = state.settings;
+      const isBpsc = type === 'BPSC';
+      const listCount = state.teachers.filter(t => t.pdfTarget === type).length;
+      const rpp = Number(s.rowsPerPage) || 10;
+      const pagesCount = Math.max(1, Math.ceil(listCount / rpp));
+
+      return `
+        <button class="btn ${isBpsc ? 'btn-primary' : 'btn-exc'}" onclick="printCurrentPDF('${type}')">
+          🖨️ प्रिंट / PDF सेव (${listCount} • ${pagesCount} पेज)
+        </button>
+
+        <div class="ctrl-group">
+          <span>फ़ॉन्ट:</span>
+          <button class="btn btn-light btn-sm" onclick="adjustSetting('fontSize', -0.5, 5.5, 14, '${type}')">A-</button>
+          <span class="ctrl-val">${s.fontSize}pt</span>
+          <button class="btn btn-light btn-sm" onclick="adjustSetting('fontSize', 0.5, 5.5, 14, '${type}')">A+</button>
+        </div>
+
+        <div class="ctrl-group">
+          <span>हेडर:</span>
+          <button class="btn btn-light btn-sm" onclick="adjustSetting('headerSize', -0.5, 8, 18, '${type}')">H-</button>
+          <span class="ctrl-val">${s.headerSize}pt</span>
+          <button class="btn btn-light btn-sm" onclick="adjustSetting('headerSize', 0.5, 8, 18, '${type}')">H+</button>
+        </div>
+
+        <div class="ctrl-group">
+          <span>रो ऊँचाई:</span>
+          <button class="btn btn-light btn-sm" onclick="adjustSetting('rowHeight', -2, 16, 48, '${type}')">↕-</button>
+          <span class="ctrl-val">${s.rowHeight}px</span>
+          <button class="btn btn-light btn-sm" onclick="adjustSetting('rowHeight', 2, 16, 48, '${type}')">↕+</button>
+        </div>
+
+        <div class="ctrl-group">
+          <span>रो/पेज:</span>
+          <select onchange="setSetting('rowsPerPage', Number(this.value), '${type}')">
+            <option value="10" ${s.rowsPerPage == 10 ? 'selected' : ''}>10 (मूल PDF जैसा)</option>
+            <option value="12" ${s.rowsPerPage == 12 ? 'selected' : ''}>12</option>
+            <option value="15" ${s.rowsPerPage == 15 ? 'selected' : ''}>15</option>
+            <option value="25" ${s.rowsPerPage == 25 ? 'selected' : ''}>सभी 1 पेज में</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span>HRA:</span>
+          <select onchange="setSetting('hraMode', this.value, '${type}')">
+            <option value="pct" ${s.hraMode === 'pct' ? 'selected' : ''}>प्रतिशत (10%)</option>
+            <option value="amount" ${s.hraMode === 'amount' ? 'selected' : ''}>राशि (₹)</option>
+            <option value="both" ${s.hraMode === 'both' ? 'selected' : ''}>दोनों</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span>पेज:</span>
+          <select onchange="setSetting('paperSize', this.value, '${type}')">
+            <option value="A4" ${s.paperSize === 'A4' ? 'selected' : ''}>A4 Landscape</option>
+            <option value="Letter" ${s.paperSize === 'Letter' ? 'selected' : ''}>Letter Landscape</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span>नोट/हस्ताक्षर:</span>
+          <select onchange="setSetting('notesMode', this.value, '${type}')">
+            <option value="every" ${s.notesMode === 'every' ? 'selected' : ''}>हर पेज पर</option>
+            <option value="last" ${s.notesMode === 'last' ? 'selected' : ''}>केवल अंतिम पेज</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" ${s.padBlankRows ? 'checked' : ''} onchange="setSetting('padBlankRows', this.checked, '${type}')" />
+            खाली रो भरें
+          </label>
+        </div>
+
+        <button class="btn btn-light btn-sm" onclick="resetPrintStyle('${type}')">↺ ऑटो फ़िट रीसेट</button>
+      `;
+    }
+
+    function adjustSetting(key, delta, min, max, type) {
+      const cur = Number(state.settings[key]);
+      const next = Math.min(max, Math.max(min, Math.round((cur + delta) * 10) / 10));
+      state.settings[key] = next;
+      applyTypographyVars();
+      saveState();
+      renderPDF(type);
+    }
+
+    function setSetting(key, val, type) {
+      state.settings[key] = val;
+      applyTypographyVars();
+      saveState();
+      updateCounts();
+      renderPDF(type);
+    }
+
+    function resetPrintStyle(type) {
+      state.settings.fontSize = DEFAULT_SETTINGS.fontSize;
+      state.settings.headerSize = DEFAULT_SETTINGS.headerSize;
+      state.settings.rowHeight = DEFAULT_SETTINGS.rowHeight;
+      state.settings.rowsPerPage = DEFAULT_SETTINGS.rowsPerPage;
+      state.settings.hraMode = 'pct';
+      applyTypographyVars();
+      saveState();
+      renderPDF(type);
+      showToast('प्रिंट फ़ॉन्ट (9pt) और HRA (10%) डिफ़ॉल्ट पर रीसेट हो गया');
+    }
+
+    function formatHraDisplay(t) {
+      const mode = state.settings.hraMode;
+      const pct = t.hraPct || '10%';
+      const amt = t.hra || '';
+      if (mode === 'pct') return pct;
+      if (mode === 'both') return amt ? `${pct} (${amt})` : pct;
+      return amt || pct;
+    }
+
+    function formatDisplayName(name) {
+      if (state.settings.nameCase === 'upper') return String(name || '').toUpperCase();
+      return String(name || '');
+    }
+
+    function editableCell(id, field, val) {
+      return `<div class="cell-edit" contenteditable="true" spellcheck="false" data-id="${esc(id)}" data-field="${esc(field)}" onblur="patchEditable(this)" onkeydown="onCellKeydown(event)">${esc(val)}</div>`;
+    }
+
+    function onCellKeydown(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.target.blur();
+      }
+    }
+
+    function patchEditable(el) {
+      const id = el.dataset.id;
+      const field = el.dataset.field;
+      const t = state.teachers.find(x => x.id === id);
+      if (!t) return;
+      const val = (el.innerText || '').replace(/\s+/g, ' ').trim();
+      if (field === 'hra') {
+        if (state.settings.hraMode === 'pct') {
+          let norm = val || '10%';
+          if (!norm.endsWith('%') && !isNaN(Number(norm))) norm += '%';
+          t.hraPct = norm;
+          el.innerText = norm;
+        } else {
+          t.hra = val;
+        }
+      } else {
+        t[field] = val;
+      }
+      saveState();
+      updateCounts();
+    }
+
+    function renderPDF(type) {
+      const isBpsc = type === 'BPSC';
+      const ctrlEl = document.getElementById(isBpsc ? 'controls-bpsc' : 'controls-exc');
+      const prevEl = document.getElementById(isBpsc ? 'preview-bpsc' : 'preview-exc');
+
+      ctrlEl.innerHTML = buildPrintControlBar(type);
+
+      const s = state.settings;
+      const list = state.teachers.filter(t => t.pdfTarget === type);
+      const rpp = Number(s.rowsPerPage) || 10;
+
+      const chunks = [];
+      for (let i = 0; i < list.length; i += rpp) {
+        chunks.push(list.slice(i, i + rpp));
+      }
+      if (chunks.length === 0) chunks.push([]);
+
+      const monthText = s.month ? s.month : '............................';
+      const yearText = s.year ? s.year : '........';
+      const letterNo = isBpsc ? s.letterBpsc : (s.syncLetter ? s.letterBpsc : s.letterExc);
+      const dateVal = isBpsc ? s.dateBpsc : (s.syncLetter ? s.dateBpsc : s.dateExc);
+
+      const subtitleText = isBpsc
+        ? `BPSC शिक्षक (1-12) का अनुपस्थिति विवरणी माह :- &nbsp;<u>${esc(monthText)}</u>&nbsp; 20<u>${esc(yearText)}</u>`
+        : `विशिष्ट शिक्षक (9-12) का अनुपस्थिति विवरणी माह :- &nbsp;<u>${esc(monthText)}</u>&nbsp; 20<u>${esc(yearText)}</u>`;
+
+      const colClassHdr = isBpsc ? 'CLASS<br>1-8/<br>9-12' : 'CLASS<br>9-10/<br>11-12';
+      const colTypeHdr = isBpsc ? 'TRE TEA<br>1/2/3' : 'EXC<br>TEA<br>1/2/3/4';
+      const paperCls = s.paperSize === 'Letter' ? 'paper-letter' : '';
+
+      const notesHTML = `
+        <div class="notes-block">
+          <div class="notes-title">नोटः-</div>
+          <ol class="notes-list">
+            <li>प्रमाणित किया जाता है कि सूचि में अंकित शिक्षक/शिक्षिकाओं का विपत्र प्रधानाध्यापक / प्रभारी प्रधानाध्यापक / प्रधान शिक्षक द्वारा ई-शिक्षाकोष पर दर्ज उपस्थिति विवरणी पर प्राप्त प्रमाण-पत्र के आधार पर बनाया गया है।</li>
+            <li>विपत्र में अंकित सभी शिक्षक / शिक्षिकाओं का वेतन भुगतान पदस्थापन की तिथि से नियमित रूप से हो रहा है।</li>
+            <li>जिला शिक्षा पदाधिकारी, भोजपुर के पत्रांक-1258 दिनांक 28.07.2026 में दिये गये आदेश के आलोक में विपत्र में आवास भत्ता की राशि दिया गया है।</li>
+            <li>विद्यालय में उपलब्ध प्रमाण-पत्र के आधार पर शिक्षक / शिक्षिका विधिवत रूप से रिक्ति के विरूद्ध कार्यरत है।</li>
+          </ol>
+        </div>
+        <div class="sign-row">
+          <div class="sign-box">संकुल समन्वयक का हस्ताक्षर एवं मुहर</div>
+          <div class="sign-box">प्रधान शिक्षक / प्रधानाध्याक का हस्ताक्षर एवं मुहर</div>
+        </div>
+      `;
+
+      prevEl.innerHTML = chunks.map((chunk, pageIdx) => {
+        const startSl = pageIdx * rpp;
+        const totalRows = s.padBlankRows ? Math.max(chunk.length, Math.min(rpp, 10)) : chunk.length;
+        let rowsHtml = '';
+
+        for (let r = 0; r < totalRows; r++) {
+          const t = chunk[r];
+          if (t) {
+            const sl = startSl + r + 1;
+            const typeDisp = isBpsc
+              ? (t.subType || '').replace(/^TRE[-\s]?/i, 'TRE-')
+              : (t.subType || '').replace(/^EXC[-\s]?/i, '');
+            rowsHtml += `
+              <tr class="data-row">
+                <td class="td-num">${sl}</td>
+                <td class="td-name">${editableCell(t.id, 'name', formatDisplayName(t.name))}</td>
+                <td class="td-num">${editableCell(t.id, 'teacherClass', t.teacherClass)}</td>
+                <td class="td-num">${editableCell(t.id, 'subType', typeDisp)}</td>
+                <td class="td-num">${editableCell(t.id, 'teacherId', t.teacherId)}</td>
+                <td class="td-num">${editableCell(t.id, 'pran', t.pran)}</td>
+                <td class="td-num">${editableCell(t.id, 'dojService', t.dojService)}</td>
+                <td class="td-num">${editableCell(t.id, 'dojCurrent', t.dojCurrent)}</td>
+                <td class="td-num">${editableCell(t.id, 'mobile', t.mobile)}</td>
+                <td class="td-num">${editableCell(t.id, 'basicPay', t.basicPay)}</td>
+                <td class="td-num">${editableCell(t.id, 'hra', formatHraDisplay(t))}</td>
+                <td class="td-wrap">${editableCell(t.id, 'absenty', t.absenty)}</td>
+                <td class="td-wrap">${editableCell(t.id, 'remarks', t.remarks)}</td>
+              </tr>`;
+          } else {
+            rowsHtml += `
+              <tr class="data-row">
+                <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td></td><td></td><td></td><td></td><td></td><td></td>
+              </tr>`;
+          }
+        }
+
+        const showNotes = (s.notesMode === 'every') || (pageIdx === chunks.length - 1);
+
+        return `
+          <div class="pdf-sheet ${paperCls}">
+            <div class="page-tag no-print">पेज ${pageIdx + 1} / ${chunks.length} (किसी भी नाम/बॉक्स पर क्लिक कर सीधे एडिट करें)</div>
+            <table class="official-table">
+              <colgroup>
+                <col class="c-sl" />
+                <col class="c-name" />
+                <col class="c-class" />
+                <col class="c-type" />
+                <col class="c-tid" />
+                <col class="c-pran" />
+                <col class="c-dojs" />
+                <col class="c-dojc" />
+                <col class="c-mob" />
+                <col class="c-basic" />
+                <col class="c-hra" />
+                <col class="c-abs" />
+                <col class="c-rem" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th colspan="13" class="hdr-office">कार्यालयः- प्रखंड शिक्षा पदाधिकारी कोईलवर, भोजपुर</th>
+                </tr>
+                <tr>
+                  <th colspan="13" class="hdr-subtitle">${subtitleText}</th>
+                </tr>
+                <tr>
+                  <td colspan="7" class="hdr-meta">विद्यालय का नाम :- <span class="val-text">${esc(s.schoolName)}</span></td>
+                  <td colspan="6" class="hdr-meta">प्र०अ० का नामः- <span class="val-text">${esc(s.hmName)}</span></td>
+                </tr>
+                <tr>
+                  <td colspan="5" class="hdr-meta">संकुल / पंचायत का नाम :- <span class="val-text">${esc(s.sankulName)}</span></td>
+                  <td colspan="4" class="hdr-meta">पत्रांक- <span class="val-text">${letterNo ? esc(letterNo) : '............'}</span> &nbsp;/&nbsp; दिनांक:- <span class="val-text">${dateVal ? esc(dateVal) : '..................'}</span></td>
+                  <td colspan="4" class="hdr-meta">प्र०अ० का मो०नं०:- <span class="val-text">${esc(s.hmMobile)}</span></td>
+                </tr>
+                <tr class="col-hdr">
+                  <th>SL</th>
+                  <th>TEACHER NAME</th>
+                  <th>${colClassHdr}</th>
+                  <th>${colTypeHdr}</th>
+                  <th>TEACHER ID</th>
+                  <th>PRAN NO</th>
+                  <th>DOJ in<br>Service</th>
+                  <th>DOJ in<br>Current<br>School</th>
+                  <th>Mobile No</th>
+                  <th>BASIC<br>PAY</th>
+                  <th>HRA<br>5%/<br>10%</th>
+                  <th class="nowrap-hdr">ABSENTY</th>
+                  <th class="nowrap-hdr">REMARKS</th>
+                </tr>
+                <tr class="col-num">
+                  <td>1</td>
+                  <td>2</td>
+                  <td>3</td>
+                  <td>3</td>
+                  <td>6</td>
+                  <td>7</td>
+                  <td>8</td>
+                  <td>9</td>
+                  <td>10</td>
+                  <td>11</td>
+                  <td>12</td>
+                  <td>13</td>
+                  <td>14</td>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+            ${showNotes ? notesHTML : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function printCurrentPDF(type) {
+      document.body.classList.remove('print-BPSC', 'print-EXC');
+      document.body.classList.add('print-' + type);
+      setTimeout(() => window.print(), 80);
+    }
+
+    function quickPrint(type) {
+      switchTab(type === 'BPSC' ? 'bpsc' : 'exc');
+      printCurrentPDF(type);
+    }
+
+    /* ===== SELF-CONTAINED HTML DOWNLOAD FOR GITHUB PAGES ===== */
+    function downloadUpdatedHTML() {
+      try {
+        const clone = document.documentElement.cloneNode(true);
+        // Clear dynamic rendered content so exported file loads freshly & cleanly
+        ['dir-tbody', 'preview-bpsc', 'preview-exc', 'controls-bpsc', 'controls-exc'].forEach(id => {
+          const el = clone.querySelector('#' + id);
+          if (el) el.innerHTML = '';
+        });
+        // Reset modal/toast open states
+        const modal = clone.querySelector('#teacher-modal');
+        if (modal) modal.classList.remove('open');
+        const toast = clone.querySelector('#toast');
+        if (toast) toast.classList.remove('show');
+        // Embed latest settings & teachers inside seed-data script
+        const seedEl = clone.querySelector('#seed-data');
+        const freshJson = JSON.stringify({
+          settings: state.settings,
+          teachers: state.teachers
+        }, null, 2).replace(/<\//g, '<\\/');
+        if (seedEl) seedEl.textContent = '\n' + freshJson + '\n  ';
+        const outHtml = '<!DOCTYPE html>\n' + clone.outerHTML;
+        const blob = new Blob([outHtml], { type: 'text/html;charset=utf-8' });
+        downloadBlob(blob, 'index.html');
+        showToast('अपडेटेड index.html डाउनलोड हो गया — इसे GitHub पर अपलोड करें');
+      } catch (e) {
+        console.error(e);
+        alert('HTML डाउनलोड करने में समस्या आई।');
+      }
+    }
+
+    /* ===== EXPORT / IMPORT (CSV FOR GOOGLE SHEETS, JSON, FUTURE EXCEL) ===== */
+    function exportCSV() {
+      const headers = [
+        'SL', 'Status_PDF', 'Teacher_Name', 'Class', 'TRE_or_EXC', 'Teacher_ID',
+        'PRAN_No', 'DOJ_in_Service', 'DOJ_in_Current_School', 'Mobile_No',
+        'Basic_Pay', 'HRA_Pct', 'HRA_Amount', 'Absenty', 'Remarks', 'Designation', 'Subject'
+      ];
+      const rows = state.teachers.map((t, i) => [
+        i + 1, t.pdfTarget, t.name, t.teacherClass, t.subType, t.teacherId,
+        t.pran, t.dojService, t.dojCurrent, t.mobile,
+        t.basicPay, t.hraPct || '10%', t.hra, t.absenty, t.remarks, t.designation, t.subject
+      ]);
+      const csvLines = [headers, ...rows].map(r =>
+        r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')
+      );
+      const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      downloadBlob(blob, 'Teachers_Master_Koilwar_GoogleSheet.csv');
+      showToast('CSV डाउनलोड हो गया — इसे सीधे Google Sheet में Import करें');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        settings: state.settings,
+        teachers: state.teachers
+      }, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, 'Absentee_Portal_Backup.json');
+      showToast('बैकअप (JSON) सेव हो गया');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.teachers)) throw new Error('Invalid');
+          state.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+          state.teachers = parsed.teachers.map(t => ({ ...t, hraPct: t.hraPct || '10%' }));
+          saveState();
+          syncSettingsToUI();
+          renderDirectory();
+          showToast(`बैकअप रीस्टोर हो गया (${state.teachers.length} शिक्षक)`);
+        } catch (err) {
+          alert('मान्य JSON बैकअप फ़ाइल नहीं है।');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function importEShikshaExcel(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        alert('Excel लाइब्रेरी लोड नहीं हो सकी (इंटरनेट कनेक्शन जांचें)।');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(ev.target.result, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+          let hdrIdx = rows.findIndex(r => r.some(c => String(c).trim().toLowerCase() === 'teacher id'));
+          if (hdrIdx < 0) {
+            alert('इस Excel फ़ाइल में "Teacher ID" कॉलम नहीं मिला। कृपया e-Shikshakosh की Teacher List अपलोड करें।');
+            return;
+          }
+          const hdr = rows[hdrIdx].map(c => String(c).trim().toLowerCase());
+          const iTid = hdr.indexOf('teacher id');
+          const iName = hdr.indexOf('teacher name');
+          const iTitle = hdr.indexOf('teacher title');
+          const iMob = hdr.indexOf('mobile no');
+
+          const newIdSet = new Set();
+          let added = 0, updated = 0;
+
+          for (let i = hdrIdx + 1; i < rows.length; i++) {
+            const r = rows[i];
+            const name = String(r[iName] || '').trim().replace(/\s+/g, ' ');
+            const tid = String(r[iTid] || '').trim();
+            if (!name) continue;
+            newIdSet.add(name.toUpperCase());
+            const title = String(r[iTitle] || '').trim().toUpperCase();
+            const mob = String(r[iMob] || '').trim();
+            const isExc = title.includes('EXCLUSIVE');
+            const target = isExc ? 'EXC' : 'BPSC';
+            const subM = title.match(/(\d)/);
+            const subType = isExc ? '1' : (subM ? `TRE-${subM[1]}` : 'TRE-1');
+
+            const existing = state.teachers.find(t => t.name.toUpperCase() === name.toUpperCase() || (tid && t.teacherId === tid));
+            if (existing) {
+              existing.teacherId = tid || existing.teacherId;
+              if (mob) existing.mobile = mob;
+              existing.pdfTarget = target;
+              existing.origTarget = target;
+              if (!isExc) existing.subType = subType;
+              if (!existing.hraPct) existing.hraPct = '10%';
+              updated++;
+            } else {
+              state.teachers.push({
+                id: 'T' + Date.now() + '_' + i,
+                name: name.toUpperCase(),
+                pdfTarget: target,
+                origTarget: target,
+                subType: isExc ? '' : subType,
+                teacherClass: '',
+                teacherId: tid,
+                pran: '',
+                dojService: '',
+                dojCurrent: '',
+                mobile: mob,
+                altMobile: '',
+                basicPay: '',
+                hra: '',
+                hraPct: '10%',
+                absenty: 'NIL',
+                remarks: '',
+                designation: '',
+                subject: '',
+                isNew: true,
+                note: 'नए Excel से जुड़ा — Class, PRAN, DOJ, Basic Pay भरें'
+              });
+              added++;
+            }
+          }
+
+          let markedTr = 0;
+          state.teachers.forEach(t => {
+            if (t.pdfTarget !== 'TRANSFERRED' && !newIdSet.has(t.name.toUpperCase())) {
+              t.pdfTarget = 'TRANSFERRED';
+              t.note = 'नई सूची में नहीं है (Transferred मार्क किया गया)';
+              markedTr++;
+            }
+          });
+
+          saveState();
+          renderDirectory();
+          showToast(`Excel मर्ज पूरा: ${updated} अपडेट, ${added} नए जुड़े, ${markedTr} Transferred`);
+        } catch (err) {
+          console.error(err);
+          alert('Excel फ़ाइल पढ़ने में त्रुटि आई।');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      e.target.value = '';
+    }
+
+    function resetToFactory() {
+      if (!confirm('क्या आप सभी बदलाव हटाकर शुरुआती 32 शिक्षकों का डिफ़ॉल्ट डेटा वापस लाना चाहते हैं?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+      state.settings = { ...DEFAULT_SETTINGS };
+      state.teachers = JSON.parse(JSON.stringify(DEFAULT_TEACHERS));
+      saveState();
+      syncSettingsToUI();
+      renderDirectory();
+      showToast('शुरुआती डिफ़ॉल्ट डेटा रीस्टोर हो गया');
+    }
+
+    function downloadBlob(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+      }, 400);
+    }
+
+    /* ===== INIT ===== */
+    loadState();
+    syncSettingsToUI();
+    renderDirectory();
+  </script>
+</body>
+</html>
