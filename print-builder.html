@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>एडवांस्ड प्रिंट एवं Excel बिल्डर — मानो बैजनाथ +2 उच्च विद्यालय</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app-style.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="app-core.js"></script>
+  <style id="pb-page-style">
+    @page { size: A4 landscape; margin: 0.6cm 0.6cm 0.6cm 1.5cm; }
+  </style>
+  <style>
+    .builder-layout {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .builder-layout { grid-template-columns: 1fr; }
+    }
+    .col-list {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 6px;
+      background: #f8fafc;
+    }
+    .col-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 5px 7px;
+      margin-bottom: 5px;
+      font-size: 0.78rem;
+    }
+    .col-chip.unchecked { opacity: 0.58; background: #f1f5f9; }
+    .col-chip input[type="text"] {
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 2px 5px;
+      font-size: 0.77rem;
+      width: 120px;
+      font-family: inherit;
+    }
+
+    table.pb-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.4px solid #000;
+      color: #000;
+    }
+    table.pb-table th, table.pb-table td {
+      border: 1px solid #000;
+      padding: 3px 4px;
+      text-align: center;
+      vertical-align: middle;
+      font-size: var(--pdf-font-size);
+      word-break: break-word;
+    }
+    table.pb-table th {
+      background: #f8fafc;
+      font-weight: 700;
+      font-size: calc(var(--pdf-font-size) - 0.4pt);
+    }
+    table.pb-table td { height: var(--pdf-row-height); }
+    table.pb-table td.left { text-align: left; padding-left: 6px; }
+    .pb-photo { width: 32px; height: 38px; object-fit: cover; border-radius: 4px; border: 1px solid #94a3b8; }
+    .pb-hdr-box { text-align: center; margin-bottom: 8px; border-bottom: 1.5px solid #000; padding-bottom: 6px; }
+    .pb-hdr-box h2 { margin: 0; font-size: calc(var(--pdf-header-size) + 1.5pt); font-weight: 800; }
+    .pb-hdr-box p { margin: 2px 0 0; font-size: calc(var(--pdf-font-size) + 0.6pt); font-weight: 600; }
+    .pb-sign-row {
+      margin-top: 28px;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 20px;
+      font-size: calc(var(--pdf-font-size) + 0.2pt);
+      font-weight: 700;
+    }
+    @media print {
+      .builder-layout { display: block !important; }
+      #pb-sidebar { display: none !important; }
+      table.pb-table th { background: #fff !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell" class="hidden">
+    <main class="container">
+      <div class="builder-layout">
+
+        <!-- LEFT SIDEBAR: CONFIG & COLUMNS -->
+        <aside id="pb-sidebar" class="no-print">
+          <div class="section-card">
+            <div class="section-title">
+              <span>🎛️ रिपोर्ट सेटअप</span>
+              <button class="btn btn-exc btn-sm" onclick="exportExcel()">📊 Excel</button>
+            </div>
+
+            <!-- SAVED REPORT TEMPLATES -->
+            <div class="field" style="margin-bottom:9px;">
+              <label>📑 सेव किए रिपोर्ट टेम्पलेट</label>
+              <div style="display:flex; gap:4px;">
+                <select id="tpl-select" class="inline-select" onchange="loadSelectedTemplate(this.value)"></select>
+                <button class="btn btn-purple btn-sm" id="btn-save-tpl" onclick="saveCurrentTemplate()">💾</button>
+                <button class="btn btn-danger btn-sm" id="btn-del-tpl" onclick="deleteSelectedTemplate()">🗑️</button>
+              </div>
+            </div>
+
+            <div class="field" style="margin-bottom:8px;">
+              <label>रिपोर्ट शीर्षक (Title)</label>
+              <input type="text" id="pb-title" value="शिक्षक विवरण सूची" oninput="renderPreview()" />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label>उप-शीर्षक (Subtitle / पत्रांक / दिनांक)</label>
+              <input type="text" id="pb-subtitle" placeholder="वैकल्पिक विवरण..." oninput="renderPreview()" />
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:8px;">
+              <div class="field">
+                <label>शिक्षक स्कोप</label>
+                <select id="pb-scope" onchange="renderPreview()">
+                  <option value="COMBINED">दोनों एक साथ (Combined)</option>
+                  <option value="BPSC">केवल BPSC (1-12)</option>
+                  <option value="EXC">केवल विशिष्ट (9-12)</option>
+                  <option value="ALL">सभी (Transferred सहित)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>क्रम (Sort)</label>
+                <select id="pb-sort" onchange="renderPreview()">
+                  <option value="name">अल्फाबेटिकल (A→Z)</option>
+                  <option value="pdf_order">PDF क्रम (BPSC → विशिष्ट)</option>
+                  <option value="doj_service">DOJ Service सीनियरिटी</option>
+                  <option value="class_9">Class (9-10 → 11-12)</option>
+                  <option value="class_11">Class (11-12 → 9-10)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; font-size:0.78rem; font-weight:600;">
+              <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" id="pb-show-hdr" checked onchange="renderPreview()" /> विद्यालय हेडर
+              </label>
+              <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" id="pb-show-sign" checked onchange="renderPreview()" /> हस्ताक्षर बॉक्स
+              </label>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+              <strong style="font-size:0.8rem;">कॉलम चुनें एवं क्रम बदलें (↑/↓):</strong>
+              <div style="display:flex; gap:4px;">
+                <button class="btn btn-light btn-xs" onclick="addBlankSignatureCol('हस्ताक्षर')">+ हस्ताक्षर</button>
+                <button class="btn btn-light btn-xs" onclick="addBlankSignatureCol()">+ खाली कॉलम</button>
+              </div>
+            </div>
+            <div class="col-list" id="pb-col-list"></div>
+          </div>
+        </aside>
+
+        <!-- RIGHT AREA: CONTROLS + LIVE PREVIEW -->
+        <section>
+          <div class="print-controls no-print" id="pb-controls"></div>
+          <div class="sheets-viewport" id="pb-preview"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let cfg = {
+      orientation: 'landscape', // 'landscape' | 'portrait'
+      paper: 'A4',
+      leftCm: 1.5,
+      topCm: 0.6,
+      fontSize: 9.0,
+      headerSize: 12.5,
+      rowHeight: 26
+    };
+
+    let columns = [];
+
+    function buildDefaultColumns() {
+      const isStaff = MBHS.role === 'staff';
+      const vf = MBHS.state.staffVisibleFields || {};
+      const allow = k => !isStaff || !!vf[k];
+
+      const base = [
+        { key: 'sl', label: 'SL', checked: true, locked: false },
+        { key: 'name', label: 'TEACHER NAME', checked: true, align: 'left' },
+        allow('teacherId') ? { key: 'teacherId', label: 'TEACHER ID', checked: true } : null,
+        allow('teacherClass') ? { key: 'teacherClass', label: 'CLASS', checked: true } : null,
+        allow('subType') ? { key: 'subType', label: 'TRE / EXC', checked: true } : null,
+        allow('designation') ? { key: 'designation', label: 'DESIGNATION', checked: false, align: 'left' } : null,
+        allow('subject') ? { key: 'subject', label: 'SUBJECT', checked: true } : null,
+        allow('pran') ? { key: 'pran', label: 'PRAN NO', checked: true } : null,
+        allow('dojService') ? { key: 'dojService', label: 'DOJ SERVICE', checked: true } : null,
+        allow('dojCurrent') ? { key: 'dojCurrent', label: 'DOJ CURRENT', checked: false } : null,
+        allow('mobile') ? { key: 'mobile', label: 'MOBILE NO', checked: true } : null,
+        allow('basicPay') ? { key: 'basicPay', label: 'BASIC PAY', checked: false } : null,
+        allow('hraPct') ? { key: 'hraPct', label: 'HRA %', checked: false } : null,
+        allow('hra') ? { key: 'hra', label: 'HRA (₹)', checked: false } : null,
+        allow('absenty') ? { key: 'absenty', label: 'ABSENTY', checked: false } : null,
+        allow('remarks') ? { key: 'remarks', label: 'REMARKS', checked: false } : null,
+        allow('bankDetails') ? { key: 'bankName', label: 'BANK NAME', checked: false } : null,
+        allow('bankDetails') ? { key: 'bankAccount', label: 'ACCOUNT NO', checked: false } : null,
+        allow('bankDetails') ? { key: 'ifsc', label: 'IFSC CODE', checked: false } : null,
+        allow('pan') ? { key: 'pan', label: 'PAN NO', checked: false } : null,
+        allow('personalInfo') ? { key: 'fatherName', label: 'FATHER NAME', checked: false, align: 'left' } : null,
+        allow('personalInfo') ? { key: 'address', label: 'ADDRESS', checked: false, align: 'left' } : null,
+        allow('photo') ? { key: 'photoUrl', label: 'PHOTO', checked: false } : null
+      ].filter(Boolean);
+
+      if (allow('customFields')) {
+        (MBHS.state.settings.customFields || []).forEach(cf => {
+          base.push({ key: 'cf_' + cf.key, label: cf.label, checked: false });
+        });
+      }
+      columns = base;
+    }
+
+    function initPage() {
+      buildDefaultColumns();
+      if (MBHS.role !== 'admin') {
+        document.getElementById('btn-save-tpl').classList.add('hidden');
+        document.getElementById('btn-del-tpl').classList.add('hidden');
+      }
+      renderTemplatesDropdown();
+      renderColList();
+      renderControls();
+      renderPreview();
+    }
+
+    function addBlankSignatureCol(fixedName) {
+      const lbl = fixedName || prompt('नए खाली कॉलम का नाम लिखें (जैसे: हस्ताक्षर, प्राप्त तिथि):', 'हस्ताक्षर');
+      if (!lbl || !lbl.trim()) return;
+      columns.push({ key: 'blank_' + Date.now(), label: lbl.trim(), checked: true });
+      renderColList();
+      renderPreview();
+    }
+
+    function renderColList() {
+      document.getElementById('pb-col-list').innerHTML = columns.map((c, i) => `
+        <div class="col-chip ${c.checked ? '' : 'unchecked'}">
+          <label style="display:flex; align-items:center; gap:5px; flex:1; cursor:pointer;">
+            <input type="checkbox" ${c.checked ? 'checked' : ''} onchange="toggleCol(${i}, this.checked)" />
+            <input type="text" value="${MBHS.esc(c.label)}" onchange="renameCol(${i}, this.value)" />
+          </label>
+          <div style="display:flex; gap:2px;">
+            <button class="btn btn-light btn-xs" ${i === 0 ? 'disabled' : ''} onclick="moveCol(${i}, -1)">↑</button>
+            <button class="btn btn-light btn-xs" ${i === columns.length - 1 ? 'disabled' : ''} onclick="moveCol(${i}, 1)">↓</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleCol(i, checked) { columns[i].checked = checked; renderColList(); renderPreview(); }
+    function renameCol(i, val) { columns[i].label = val.trim() || columns[i].label; renderPreview(); }
+    function moveCol(i, d) {
+      const ni = i + d;
+      if (ni < 0 || ni >= columns.length) return;
+      const tmp = columns[i]; columns[i] = columns[ni]; columns[ni] = tmp;
+      renderColList(); renderPreview();
+    }
+
+    function renderControls() {
+      document.getElementById('pb-controls').innerHTML = `
+        <button class="btn btn-primary" onclick="window.print()">🖨️ प्रिंट / PDF सेव</button>
+        <button class="btn btn-exc" onclick="exportExcel()">📊 Excel (.xlsx)</button>
+
+        <div class="ctrl-group">
+          <span>ओरिएंटेशन:</span>
+          <select onchange="cfg.orientation=this.value; renderPreview()">
+            <option value="landscape" ${cfg.orientation === 'landscape' ? 'selected' : ''}>Landscape</option>
+            <option value="portrait" ${cfg.orientation === 'portrait' ? 'selected' : ''}>Portrait</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group" style="background:#eff6ff; border-color:#93c5fd;">
+          <span>बायाँ:</span>
+          <button class="btn btn-light btn-sm" onclick="adj('leftCm', -0.5, 0, 4)">L-</button>
+          <span class="ctrl-val">${cfg.leftCm.toFixed(1)}cm</span>
+          <button class="btn btn-light btn-sm" onclick="adj('leftCm', 0.5, 0, 4)">L+</button>
+        </div>
+
+        <div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;">
+          <span>ऊपर:</span>
+          <button class="btn btn-light btn-sm" onclick="adj('topCm', -0.5, 0, 4)">T-</button>
+          <span class="ctrl-val">${cfg.topCm.toFixed(1)}cm</span>
+          <button class="btn btn-light btn-sm" onclick="adj('topCm', 0.5, 0, 4)">T+</button>
+        </div>
+
+        <div class="ctrl-group">
+          <span>फ़ॉन्ट:</span>
+          <button class="btn btn-light btn-sm" onclick="adj('fontSize', -0.5, 6, 14)">A-</button>
+          <span class="ctrl-val">${cfg.fontSize}pt</span>
+          <button class="btn btn-light btn-sm" onclick="adj('fontSize', 0.5, 6, 14)">A+</button>
+        </div>
+
+        <div class="ctrl-group">
+          <span>ऊँचाई:</span>
+          <button class="btn btn-light btn-sm" onclick="adj('rowHeight', -2, 16, 48)">↕-</button>
+          <span class="ctrl-val">${cfg.rowHeight}px</span>
+          <button class="btn btn-light btn-sm" onclick="adj('rowHeight', 2, 16, 48)">↕+</button>
+        </div>
+      `;
+    }
+
+    function adj(k, d, min, max) {
+      cfg[k] = Math.min(max, Math.max(min, Math.round((cfg[k] + d) * 10) / 10));
+      renderControls();
+      renderPreview();
+    }
+
+    function getRows() {
+      const scope = document.getElementById('pb-scope').value;
+      const sort = document.getElementById('pb-sort').value;
+      let list = [];
+      if (scope === 'BPSC') list = MBHS.getOrderedTeachers('BPSC');
+      else if (scope === 'EXC') list = MBHS.getOrderedTeachers('EXC');
+      else if (scope === 'COMBINED') list = [...MBHS.getOrderedTeachers('BPSC'), ...MBHS.getOrderedTeachers('EXC')];
+      else list = [...MBHS.state.teachers];
+
+      if (sort === 'name') list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      else if (sort === 'doj_service') list.sort((a, b) => MBHS.parseIndianDate(a.dojService) - MBHS.parseIndianDate(b.dojService));
+      else if (sort === 'class_9') list.sort((a, b) => (a.teacherClass || 'Z').localeCompare(b.teacherClass || 'Z'));
+      else if (sort === 'class_11') list.sort((a, b) => (b.teacherClass || '').localeCompare(a.teacherClass || ''));
+      return list;
+    }
+
+    function cellVal(t, key, idx) {
+      if (key === 'sl') return String(idx + 1);
+      if (key.startsWith('blank_')) return '';
+      if (key.startsWith('cf_')) return (t.custom && t.custom[key.slice(3)]) || '';
+      if (key === 'subType') return t.pdfTarget === 'EXC' ? (t.subType ? `EXC-${t.subType}` : '') : (t.subType || '');
+      return t[key] || '';
+    }
+
+    function renderPreview() {
+      const root = document.documentElement.style;
+      root.setProperty('--pdf-font-size', cfg.fontSize + 'pt');
+      root.setProperty('--pdf-header-size', cfg.headerSize + 'pt');
+      root.setProperty('--pdf-row-height', cfg.rowHeight + 'px');
+      root.setProperty('--pdf-left-cm', cfg.leftCm + 'cm');
+      root.setProperty('--pdf-top-cm', cfg.topCm + 'cm');
+
+      document.getElementById('pb-page-style').textContent =
+        `@page { size: ${cfg.paper} ${cfg.orientation}; margin: ${cfg.topCm}cm 0.6cm 0.6cm ${cfg.leftCm}cm; }`;
+
+      const activeCols = columns.filter(c => c.checked);
+      const rows = getRows();
+      const s = MBHS.state.settings;
+      const title = document.getElementById('pb-title').value;
+      const sub = document.getElementById('pb-subtitle').value;
+      const showHdr = document.getElementById('pb-show-hdr').checked;
+      const showSign = document.getElementById('pb-show-sign').checked;
+
+      const lGuide = cfg.leftCm >= 0.5 ? `<div class="binding-guide no-print"><span>बायाँ (${cfg.leftCm.toFixed(1)}cm)</span></div>` : '';
+      const tGuide = cfg.topCm >= 0.5 ? `<div class="top-guide no-print"><span>ऊपर (${cfg.topCm.toFixed(1)}cm)</span></div>` : '';
+
+      document.getElementById('pb-preview').innerHTML = `
+        <div class="pdf-sheet ${cfg.orientation === 'portrait' ? 'portrait' : ''}">
+          ${lGuide}${tGuide}
+          <div class="page-tag no-print">${rows.length} शिक्षक • ${activeCols.length} कॉलम • ${cfg.orientation}</div>
+          ${showHdr ? `
+            <div class="pb-hdr-box">
+              <h2>${MBHS.esc(s.schoolName || 'मानो बैजनाथ +2 उच्च विद्यालय, कुल्हड़िया')}</h2>
+              <p>${MBHS.esc(title)}${sub ? ' — ' + MBHS.esc(sub) : ''}</p>
+            </div>
+          ` : (title ? `<div class="pb-hdr-box"><h2>${MBHS.esc(title)}</h2>${sub ? `<p>${MBHS.esc(sub)}</p>` : ''}</div>` : '')}
+
+          <table class="pb-table">
+            <thead>
+              <tr>${activeCols.map(c => `<th>${MBHS.esc(c.label)}</th>`).join('')}</tr>
+            </thead>
+            <tbody>
+              ${rows.map((t, i) => `
+                <tr>${activeCols.map(c => {
+                  if (c.key === 'photoUrl') return `<td>${t.photoUrl ? `<img src="${MBHS.esc(t.photoUrl)}" class="pb-photo" />` : ''}</td>`;
+                  const v = cellVal(t, c.key, i);
+                  return `<td class="${c.align === 'left' ? 'left' : ''}">${MBHS.esc(v)}</td>`;
+                }).join('')}</tr>
+              `).join('')}
+            </tbody>
+          </table>
+
+          ${showSign ? `
+            <div class="pb-sign-row">
+              <div>संकुल समन्वयक का हस्ताक्षर एवं मुहर</div>
+              <div>प्रधानाध्यापक का हस्ताक्षर एवं मुहर (${MBHS.esc(s.hmName || '')})</div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function exportExcel() {
+      if (typeof XLSX === 'undefined') { alert('Excel लाइब्रेरी लोड नहीं हुई (इंटरनेट जांचें)।'); return; }
+      const activeCols = columns.filter(c => c.checked && c.key !== 'photoUrl');
+      const rows = getRows();
+      const aoa = [activeCols.map(c => c.label)];
+      rows.forEach((t, i) => aoa.push(activeCols.map(c => cellVal(t, c.key, i))));
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Teachers_Report');
+      const fname = (document.getElementById('pb-title').value.trim() || 'Report').replace(/\s+/g, '_') + '.xlsx';
+      XLSX.writeFile(wb, fname);
+      MBHS.showToast('📊 Excel (.xlsx) डाउनलोड हो गया!');
+    }
+
+    /* ===== SAVED REPORT TEMPLATES (FIRESTORE) ===== */
+    function renderTemplatesDropdown(selId) {
+      const sel = document.getElementById('tpl-select');
+      const arr = MBHS.state.reports || [];
+      sel.innerHTML = `<option value="">-- टेम्पलेट चुनें (${arr.length}) --</option>` +
+        arr.map(r => `<option value="${MBHS.esc(r.id)}" ${r.id === selId ? 'selected' : ''}>${MBHS.esc(r.name)}</option>`).join('');
+    }
+
+    async function saveCurrentTemplate() {
+      if (MBHS.role !== 'admin') return;
+      const defName = document.getElementById('pb-title').value.trim() || 'रिपोर्ट टेम्पलेट';
+      const name = prompt('इस रिपोर्ट टेम्पलेट का नाम लिखें:', defName);
+      if (!name || !name.trim()) return;
+      const id = 'rep_' + Date.now();
+      await MBHS.adminReportsCol().doc(id).set({
+        name: name.trim(),
+        savedAt: Date.now(),
+        title: document.getElementById('pb-title').value,
+        subtitle: document.getElementById('pb-subtitle').value,
+        scope: document.getElementById('pb-scope').value,
+        sort: document.getElementById('pb-sort').value,
+        showHdr: document.getElementById('pb-show-hdr').checked,
+        showSign: document.getElementById('pb-show-sign').checked,
+        cfg: { ...cfg },
+        columns: JSON.parse(JSON.stringify(columns))
+      });
+      MBHS.showToast(`💾 "${name.trim()}" टेम्पलेट सेव हो गया`);
+    }
+
+    function loadSelectedTemplate(id) {
+      const r = (MBHS.state.reports || []).find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('pb-title').value = r.title || '';
+      document.getElementById('pb-subtitle').value = r.subtitle || '';
+      document.getElementById('pb-scope').value = r.scope || 'COMBINED';
+      document.getElementById('pb-sort').value = r.sort || 'name';
+      document.getElementById('pb-show-hdr').checked = r.showHdr !== false;
+      document.getElementById('pb-show-sign').checked = r.showSign !== false;
+      if (r.cfg) Object.assign(cfg, r.cfg);
+      if (Array.isArray(r.columns)) columns = JSON.parse(JSON.stringify(r.columns));
+      renderColList();
+      renderControls();
+      renderPreview();
+      MBHS.showToast(`📑 "${r.name}" लोड हो गया`);
+    }
+
+    async function deleteSelectedTemplate() {
+      if (MBHS.role !== 'admin') return;
+      const id = document.getElementById('tpl-select').value;
+      if (!id || !confirm('यह टेम्पलेट हटाएँ?')) return;
+      await MBHS.adminReportsCol().doc(id).delete();
+      MBHS.showToast('🗑️ टेम्पलेट हटा दिया गया');
+    }
+
+    MBHS.boot('print-builder', initPage, () => { renderTemplatesDropdown(); renderPreview(); });
+  </script>
+</body>
+</html>

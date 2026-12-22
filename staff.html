@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>विद्यालय पोर्टल — मानो बैजनाथ +2 उच्च विद्यालय, कुल्हड़िया</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app-style.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="app-core.js"></script>
+  <style>
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .action-tile {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      text-decoration: none;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+      transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+    }
+    .action-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+      box-shadow: 0 8px 18px rgba(29, 78, 216, 0.12);
+    }
+    .tile-icon { font-size: 1.7rem; }
+    .tile-title { font-size: 0.98rem; font-weight: 800; }
+    .tile-desc { font-size: 0.79rem; color: var(--muted); }
+
+    .staff-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+    }
+    table.staff-dir {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    table.staff-dir th {
+      background: #f8fafc;
+      padding: 9px 8px;
+      text-align: left;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+      font-size: 0.76rem;
+      color: #334155;
+    }
+    table.staff-dir td {
+      padding: 8px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+    table.staff-dir tr:hover td { background: #f8fafc; }
+    .thumb-photo {
+      width: 38px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+    }
+    .preview-banner {
+      background: #fef3c7;
+      border: 2px solid #f59e0b;
+      color: #92400e;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell" class="hidden">
+    <main class="container">
+
+      <!-- ADMIN PREVIEW BANNER (ONLY IF ADMIN OPENED staff.html?preview=staff) -->
+      <div id="admin-preview-banner" class="preview-banner hidden">
+        <span>👁️ आप एडमिन प्रिव्यू मोड में देख रहे हैं — स्टाफ को बिल्कुल यही स्क्रीन दिखेगी।</span>
+        <a class="btn btn-primary btn-sm" href="index.html">↩️ एडमिन पैनल पर वापस जाएँ</a>
+      </div>
+
+      <!-- SUMMARY KPI CARDS -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">कुल सक्रिय शिक्षक</div>
+          <div class="kpi-val" style="color:#0f172a" id="st-active">0</div>
+          <div class="kpi-sub">वर्तमान विद्यालय सूची</div>
+        </div>
+        <div class="kpi-card" onclick="location.href='absenty.html?type=BPSC'">
+          <div class="kpi-label">BPSC शिक्षक (1-12)</div>
+          <div class="kpi-val" style="color:#1d4ed8" id="st-bpsc">0</div>
+          <div class="kpi-sub">क्लिक कर PDF खोलें</div>
+        </div>
+        <div class="kpi-card" onclick="location.href='absenty.html?type=EXC'">
+          <div class="kpi-label">विशिष्ट शिक्षक (9-12)</div>
+          <div class="kpi-val" style="color:#047857" id="st-exc">0</div>
+          <div class="kpi-sub">क्लिक कर PDF खोलें</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">वर्तमान माह</div>
+          <div class="kpi-val" style="color:#6d28d9; font-size:1.15rem;" id="st-month">--</div>
+          <div class="kpi-sub" id="st-hm">प्र०अ०: --</div>
+        </div>
+      </div>
+
+      <!-- QUICK MODULE TILES (DYNAMICALLY FILTERED BY ADMIN PERMISSIONS) -->
+      <div class="action-grid" id="staff-action-grid"></div>
+
+      <!-- OPTIONAL: TEACHER DIRECTORY (ONLY VISIBLE IF ADMIN ENABLED viewDirectory) -->
+      <section id="staff-dir-section" class="section-card hidden">
+        <div class="section-title">
+          <span>👨‍🏫 शिक्षक विवरण सूची</span>
+          <div class="filter-pills">
+            <button class="pill active" data-f="ACTIVE" onclick="setStaffFilter('ACTIVE')">सक्रिय</button>
+            <button class="pill" data-f="BPSC" onclick="setStaffFilter('BPSC')">BPSC</button>
+            <button class="pill" data-f="EXC" onclick="setStaffFilter('EXC')">विशिष्ट</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="st-search" class="search-box" placeholder="🔍 नाम, ID या PRAN खोजें..." oninput="renderStaffDir()" />
+        </div>
+        <div class="staff-table-wrap">
+          <table class="staff-dir">
+            <thead id="st-thead"></thead>
+            <tbody id="st-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- OPTIONAL: MONTHLY ARCHIVES (ONLY VISIBLE IF ADMIN ENABLED viewArchive) -->
+      <section id="staff-arch-section" class="section-card hidden">
+        <div class="section-title"><span>🗄️ पिछले माह की अनुपस्थिति विवरणी (आर्काइव)</span></div>
+        <div id="st-arch-list" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px;"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- DOCUMENT PREVIEW MODAL (IF DOCUMENTS ENABLED FOR STAFF) -->
+  <div class="modal-backdrop" id="doc-modal">
+    <div class="modal modal-sm">
+      <div class="modal-hdr">
+        <h3 id="doc-modal-title">📎 अपलोड डॉक्यूमेंट्स</h3>
+        <button class="btn btn-light btn-sm" onclick="document.getElementById('doc-modal').classList.remove('open')">✕</button>
+      </div>
+      <div id="doc-modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    let staffFilter = 'ACTIVE';
+
+    function getActivePerms() {
+      if (MBHS.role === 'admin') {
+        const sc = MBHS.state.settings.staffConfig || MBHS.DEFAULT_STAFF_CONFIG;
+        return sc.permissions || MBHS.DEFAULT_STAFF_CONFIG.permissions;
+      }
+      return MBHS.state.staffPermissions || MBHS.DEFAULT_STAFF_CONFIG.permissions;
+    }
+
+    function getActiveVisibleFields() {
+      if (MBHS.role === 'admin') {
+        const sc = MBHS.state.settings.staffConfig || MBHS.DEFAULT_STAFF_CONFIG;
+        return sc.visibleFields || MBHS.DEFAULT_STAFF_CONFIG.visibleFields;
+      }
+      return MBHS.state.staffVisibleFields || MBHS.DEFAULT_STAFF_CONFIG.visibleFields;
+    }
+
+    function renderStaffPortal() {
+      const isAdminPreview = MBHS.role === 'admin';
+      document.getElementById('admin-preview-banner').classList.toggle('hidden', !isAdminPreview);
+
+      const perms = getActivePerms();
+      const s = MBHS.state.settings;
+      const bpsc = MBHS.getOrderedTeachers('BPSC');
+      const exc = MBHS.getOrderedTeachers('EXC');
+
+      document.getElementById('st-active').textContent = bpsc.length + exc.length;
+      document.getElementById('st-bpsc').textContent = bpsc.length;
+      document.getElementById('st-exc').textContent = exc.length;
+      document.getElementById('st-month').textContent = `${s.month || '--'} 20${s.year || ''}`;
+      document.getElementById('st-hm').textContent = `प्र०अ०: ${s.hmName || '--'}`;
+
+      // Build allowed action tiles
+      const tiles = [];
+      if (perms.viewAbsenty !== false) {
+        tiles.push(`
+          <a class="action-tile" href="absenty.html?type=BPSC" style="border-left:5px solid #1d4ed8;">
+            <span class="tile-icon">📄</span>
+            <span class="tile-title">BPSC अनुपस्थिति विवरणी (1-12)</span>
+            <span class="tile-desc">${bpsc.length} शिक्षक • माह, पत्रांक, दिनांक और Absenty भरकर तुरंत PDF प्रिंट करें</span>
+          </a>
+          <a class="action-tile" href="absenty.html?type=EXC" style="border-left:5px solid #047857;">
+            <span class="tile-icon">📋</span>
+            <span class="tile-title">विशिष्ट शिक्षक विवरणी (9-12)</span>
+            <span class="tile-desc">${exc.length} शिक्षक • 1 ही पेज में पूरा सरकारी फ़ॉर्मेट तैयार एवं प्रिंट करें</span>
+          </a>
+        `);
+      }
+      if (perms.viewPrintBuilder) {
+        tiles.push(`
+          <a class="action-tile" href="print-builder.html" style="border-left:5px solid #6d28d9;">
+            <span class="tile-icon">🖨️</span>
+            <span class="tile-title">कस्टम प्रिंट एवं Excel बिल्डर</span>
+            <span class="tile-desc">मनचाहे कॉलम चुनकर संयुक्त (Combined) PDF प्रिंट या Excel डाउनलोड करें</span>
+          </a>
+        `);
+      }
+      if (perms.viewArrear) {
+        tiles.push(`
+          <a class="action-tile" href="arrear.html" style="border-left:5px solid #b45309;">
+            <span class="tile-icon">💰</span>
+            <span class="tile-title">एरियर, पे-स्लिप एवं शपथ पत्र</span>
+            <span class="tile-desc">HRMS पे-स्लिप अपलोड कर अंतर वेतन विवरणी व शपथ पत्र तैयार करें</span>
+          </a>
+        `);
+      }
+      document.getElementById('staff-action-grid').innerHTML = tiles.join('') ||
+        `<div class="section-card">अभी कोई मॉड्यूल सक्रिय नहीं है।</div>`;
+
+      // Optional Teacher Directory
+      const dirSec = document.getElementById('staff-dir-section');
+      dirSec.classList.toggle('hidden', !perms.viewDirectory);
+      if (perms.viewDirectory) renderStaffDir();
+
+      // Optional Archives
+      const archSec = document.getElementById('staff-arch-section');
+      const archives = MBHS.state.archives || [];
+      archSec.classList.toggle('hidden', !perms.viewArchive);
+      if (perms.viewArchive) {
+        document.getElementById('st-arch-list').innerHTML = archives.length
+          ? archives.map(a => `
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:11px; display:flex; flex-direction:column; gap:7px;">
+              <strong style="color:#4c1d95;">📁 ${MBHS.esc(a.label)}</strong>
+              <span style="font-size:0.75rem; color:var(--muted);">BPSC: ${a.bpscCount ?? 0} • विशिष्ट: ${a.excCount ?? 0}</span>
+              <div style="display:flex; gap:6px;">
+                <a class="btn btn-primary btn-sm" href="absenty.html?type=BPSC&archive=${encodeURIComponent(a.id)}">BPSC देखें</a>
+                <a class="btn btn-exc btn-sm" href="absenty.html?type=EXC&archive=${encodeURIComponent(a.id)}">विशिष्ट देखें</a>
+              </div>
+            </div>
+          `).join('')
+          : `<div style="color:var(--muted); font-size:0.83rem;">अभी कोई मासिक आर्काइव उपलब्ध नहीं है।</div>`;
+      }
+    }
+
+    function setStaffFilter(f) {
+      staffFilter = f;
+      document.querySelectorAll('#staff-dir-section .pill').forEach(p => p.classList.toggle('active', p.dataset.f === f));
+      renderStaffDir();
+    }
+
+    function renderStaffDir() {
+      const vf = getActiveVisibleFields();
+      const q = (document.getElementById('st-search').value || '').trim().toLowerCase();
+      const list = MBHS.getMasterTeachers().filter(t => {
+        if (staffFilter === 'ACTIVE' && t.pdfTarget === 'TRANSFERRED') return false;
+        if (staffFilter === 'BPSC' && t.pdfTarget !== 'BPSC') return false;
+        if (staffFilter === 'EXC' && t.pdfTarget !== 'EXC') return false;
+        if (q && !`${t.name} ${t.teacherId || ''} ${t.pran || ''} ${t.mobile || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const cols = [{ k: 'sl', lbl: 'SL' }];
+      if (vf.photo) cols.push({ k: 'photo', lbl: 'फ़ोटो' });
+      cols.push({ k: 'name', lbl: 'शिक्षक का नाम' });
+      if (vf.teacherClass) cols.push({ k: 'teacherClass', lbl: 'Class' });
+      if (vf.subType) cols.push({ k: 'subType', lbl: 'TRE/EXC' });
+      if (vf.designation) cols.push({ k: 'designation', lbl: 'पदनाम' });
+      if (vf.subject) cols.push({ k: 'subject', lbl: 'विषय' });
+      if (vf.teacherId) cols.push({ k: 'teacherId', lbl: 'Teacher ID' });
+      if (vf.pran) cols.push({ k: 'pran', lbl: 'PRAN' });
+      if (vf.dojService) cols.push({ k: 'dojService', lbl: 'DOJ Service' });
+      if (vf.dojCurrent) cols.push({ k: 'dojCurrent', lbl: 'DOJ Current' });
+      if (vf.mobile) cols.push({ k: 'mobile', lbl: 'Mobile' });
+      if (vf.basicPay) cols.push({ k: 'basicPay', lbl: 'Basic Pay' });
+      if (vf.hraPct) cols.push({ k: 'hraPct', lbl: 'HRA %' });
+      if (vf.hra) cols.push({ k: 'hra', lbl: 'HRA (₹)' });
+      if (vf.pan) cols.push({ k: 'pan', lbl: 'PAN' });
+      if (vf.bankDetails) cols.push({ k: 'bankDetails', lbl: 'बैंक / A/C / IFSC' });
+      if (vf.personalInfo) cols.push({ k: 'personalInfo', lbl: 'पिता / पता' });
+      if (vf.customFields) {
+        (MBHS.state.settings.customFields || []).forEach(cf => cols.push({ k: 'cf_' + cf.key, lbl: cf.label }));
+      }
+      if (vf.documents) cols.push({ k: 'documents', lbl: 'डॉक्यूमेंट्स' });
+
+      document.getElementById('st-thead').innerHTML = `<tr>${cols.map(c => `<th>${MBHS.esc(c.lbl)}</th>`).join('')}</tr>`;
+      document.getElementById('st-tbody').innerHTML = list.map((t, i) => `
+        <tr>${cols.map(c => {
+          if (c.k === 'sl') return `<td><strong>${i + 1}</strong></td>`;
+          if (c.k === 'photo') return `<td>${t.photoUrl ? `<img src="${MBHS.esc(t.photoUrl)}" class="thumb-photo" />` : '—'}</td>`;
+          if (c.k === 'name') return `<td><strong>${MBHS.esc(t.name)}</strong></td>`;
+          if (c.k === 'bankDetails') return `<td>${MBHS.esc([t.bankName, t.bankAccount, t.ifsc].filter(Boolean).join(' / ') || '—')}</td>`;
+          if (c.k === 'personalInfo') return `<td>${MBHS.esc([t.fatherName, t.address].filter(Boolean).join(' • ') || '—')}</td>`;
+          if (c.k === 'documents') {
+            const cnt = (t.documents || []).length;
+            return `<td>${cnt ? `<button class="btn btn-light btn-xs" onclick="openStaffDocs('${t.id}')">📎 ${cnt} फ़ाइल</button>` : '—'}</td>`;
+          }
+          if (c.k.startsWith('cf_')) {
+            const key = c.k.slice(3);
+            return `<td>${MBHS.esc((t.custom && t.custom[key]) || '—')}</td>`;
+          }
+          return `<td>${MBHS.esc(t[c.k] || '—')}</td>`;
+        }).join('')}</tr>
+      `).join('') || `<tr><td colspan="${cols.length}" style="text-align:center; padding:20px; color:var(--muted);">कोई रिकॉर्ड नहीं</td></tr>`;
+    }
+
+    function openStaffDocs(tid) {
+      const t = MBHS.state.teachers.find(x => x.id === tid);
+      if (!t) return;
+      document.getElementById('doc-modal-title').textContent = `📎 ${t.name} — डॉक्यूमेंट्स`;
+      document.getElementById('doc-modal-body').innerHTML = (t.documents || []).map(d => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:7px;">
+          <div><strong>${MBHS.esc(d.label || d.name || 'Document')}</strong><div style="font-size:0.72rem; color:var(--muted);">${MBHS.esc(d.name || '')}</div></div>
+          <a class="btn btn-primary btn-sm" href="${MBHS.esc(d.url)}" target="_blank" rel="noopener">👁️ खोलें</a>
+        </div>
+      `).join('');
+      document.getElementById('doc-modal').classList.add('open');
+    }
+
+    MBHS.boot('staff', renderStaffPortal, () => renderStaffPortal());
+  </script>
+</body>
+</html>
