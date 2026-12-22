@@ -1,0 +1,2112 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>एरियर, पे-स्लिप एवं शपथ पत्र — मानो बैजनाथ +2 उच्च विद्यालय</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app-style.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="app-core.js"></script>
+  <style id="arr-page-style">
+    @page { size: A4 landscape; margin: 0.6cm 0.5cm 0.5cm 1.2cm; }
+  </style>
+  <style>
+    .fmt-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .fmt-btn {
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-weight: 700;
+      font-size: 0.79rem;
+      cursor: pointer;
+      color: var(--muted);
+      font-family: inherit;
+    }
+    .fmt-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .upload-drop {
+      border: 2px dashed #93c5fd;
+      background: #eff6ff;
+      border-radius: 11px;
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .pdf-chips-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+    }
+    .pdf-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #fff;
+      border: 1px solid #93c5fd;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #1e3a8a;
+    }
+    .audit-chip {
+      display: inline-block;
+      font-size: 0.67rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-top: 2px;
+    }
+    .audit-ok { background: #d1fae5; color: #065f46; }
+    .audit-low { background: #fee2e2; color: #b91c1c; }
+
+    /* Editor Table */
+    .ed-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 9px; background: #fff; }
+    table.ed-tbl { width: 100%; min-width: 1360px; border-collapse: collapse; font-size: 0.77rem; }
+    table.ed-tbl th { background: #f8fafc; padding: 6px 4px; border: 1px solid #cbd5e1; font-size: 0.71rem; text-align: center; white-space: nowrap; }
+    table.ed-tbl td { padding: 4px 3px; border: 1px solid #e2e8f0; text-align: center; vertical-align: middle; }
+    table.ed-tbl input[type="number"], table.ed-tbl input[type="text"] {
+      width: 64px; padding: 4px 3px; border: 1px solid #cbd5e1; border-radius: 5px;
+      font-size: 0.77rem; text-align: right; font-variant-numeric: tabular-nums; font-family: inherit;
+    }
+    table.ed-tbl input.gis-in { width: 44px; text-align: center; }
+    table.ed-tbl input.pct-in { width: 46px; text-align: center; }
+    table.ed-tbl input.mon-in { width: 74px; text-align: center; font-weight: 700; }
+
+    /* Print Tables */
+    table.arr-print-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.4px solid #000;
+      color: #000;
+      font-variant-numeric: tabular-nums;
+    }
+    table.arr-print-tbl th, table.arr-print-tbl td {
+      border: 1px solid #000;
+      padding: 2px 4px;
+      text-align: center;
+      vertical-align: middle;
+      font-size: var(--pdf-font-size);
+      line-height: 1.18;
+    }
+    table.arr-print-tbl td { height: var(--pdf-row-height); }
+    table.arr-print-tbl th { background: #f8fafc; font-weight: 700; }
+    table.arr-print-tbl tr.tot-row td { font-weight: 800; background: #f8fafc; }
+    table.arr-print-tbl td.num-nw { white-space: nowrap; }
+
+    /* Side-by-side Amount (Left) + Wide Gap + @% (Right) */
+    .amt-pct-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 7px;
+      width: 100%;
+    }
+    .amt-pct-wrap .amt-val {
+      text-align: left;
+      white-space: nowrap;
+    }
+    .amt-pct-wrap .pct-tag {
+      font-size: 0.78em;
+      color: #1d4ed8;
+      font-weight: 600;
+      white-space: nowrap;
+      margin-left: auto;
+    }
+    .amt-pct-wrap.compact {
+      gap: 6px;
+      padding: 0 4px;
+    }
+    .amt-pct-wrap.no-pct {
+      justify-content: center;
+      padding: 0 2px;
+    }
+
+    /* Official arrear 25-26.pdf Exact Format Styles */
+    .vihit-pdf-title {
+      text-align: center;
+      font-weight: 800;
+      font-size: calc(var(--pdf-header-size) + 1.5pt);
+      margin: 4px 0 16px;
+      color: #000;
+    }
+    table.vihit-pdf-meta {
+      border-collapse: collapse;
+      margin: 0 0 22px 4px;
+      font-size: calc(var(--pdf-font-size) + 1pt);
+      font-weight: 600;
+      color: #000;
+    }
+    table.vihit-pdf-meta td {
+      padding: 5px 4px;
+      vertical-align: top;
+      text-align: left;
+    }
+    table.vihit-pdf-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.4px solid #000;
+      color: #000;
+      font-variant-numeric: tabular-nums;
+    }
+    table.vihit-pdf-tbl th, table.vihit-pdf-tbl td {
+      border: 1px solid #000;
+      padding: 3px 6px;
+      text-align: center;
+      vertical-align: middle;
+      font-size: calc(var(--pdf-font-size) + 0.4pt);
+      line-height: 1.25;
+    }
+    table.vihit-pdf-tbl th {
+      font-weight: 700;
+      background: #ffffff;
+      padding: 7px 6px;
+    }
+    table.vihit-pdf-tbl td { height: var(--pdf-row-height); }
+    table.vihit-pdf-tbl td.m-col { text-align: left; padding-left: 8px; }
+    table.vihit-pdf-tbl tr.slab-div-row td {
+      font-weight: 700;
+      background: #f8fafc;
+      height: calc(var(--pdf-row-height) * 0.95);
+    }
+    table.vihit-pdf-tbl tr.tot-pdf-row td { font-weight: 800; }
+    .vihit-cell-edit {
+      min-height: 1.1em;
+      outline: none;
+    }
+    .vihit-cell-edit:focus {
+      background: #eff6ff;
+      box-shadow: inset 0 0 0 1px #2563eb;
+      border-radius: 2px;
+    }
+
+    /* Full 29-col detailed sheet (ZERO number wrapping!) */
+    table.full29-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      border: 1.3px solid #000;
+      color: #000;
+      font-variant-numeric: tabular-nums;
+    }
+    table.full29-tbl th {
+      border: 0.8px solid #000;
+      padding: 2.5px 1px;
+      text-align: center;
+      vertical-align: middle;
+      font-size: calc(var(--pdf-font-size) - 2.0pt);
+      font-weight: 700;
+      background: #f8fafc;
+      line-height: 1.08;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+    table.full29-tbl td {
+      border: 0.8px solid #000;
+      padding: 1.5px 1.5px;
+      text-align: center;
+      vertical-align: middle;
+      height: var(--pdf-row-height);
+      font-size: calc(var(--pdf-font-size) - 1.9pt);
+      line-height: 1.05;
+      white-space: nowrap;
+      overflow: hidden;
+      letter-spacing: -0.25px;
+    }
+    table.full29-tbl tr.tot29-row td {
+      font-weight: 800;
+      background: #f1f5f9;
+      font-size: calc(var(--pdf-font-size) - 2.1pt);
+      letter-spacing: -0.35px;
+    }
+    table.full29-tbl tr.sum29-row td {
+      font-weight: 700;
+      font-size: calc(var(--pdf-font-size) - 1.4pt);
+      white-space: nowrap;
+      letter-spacing: -0.1px;
+      padding: 2.5px 4px;
+    }
+    table.full29-tbl tr.net29-row td {
+      font-weight: 800;
+      background: #f1f5f9;
+      font-size: calc(var(--pdf-font-size) - 0.9pt);
+      white-space: nowrap;
+      padding: 3px 4px;
+    }
+    .meta-29 {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.3px solid #000;
+      border-bottom: none;
+      font-size: calc(var(--pdf-font-size) - 0.5pt);
+      font-weight: 700;
+    }
+    .meta-29 td { border: 0.8px solid #000; padding: 3px 6px; text-align: left; }
+    .words-line {
+      margin-top: 8px;
+      font-size: calc(var(--pdf-font-size) + 1.0pt);
+      font-weight: 800;
+      text-align: center;
+      text-decoration: underline;
+    }
+
+    /* Shapath Patra (Affidavit) */
+    .affidavit-box {
+      font-family: 'Noto Sans Devanagari', Georgia, serif;
+      color: #000;
+      font-size: calc(var(--pdf-font-size) + 2pt);
+      line-height: 1.95;
+      padding: 0 8mm;
+    }
+    .affidavit-box h2 {
+      text-align: center;
+      margin: 4px 0 12px;
+      font-size: calc(var(--pdf-header-size) + 2pt);
+      text-decoration: underline;
+    }
+    .aff-fill {
+      display: inline-block;
+      border-bottom: 1.2px dotted #000;
+      padding: 0 8px;
+      font-weight: 700;
+      min-width: 60px;
+      text-align: center;
+    }
+
+    /* MOBILE-FRIENDLY PDF.JS CANVAS VIEWER MODAL (ALWAYS VISIBLE CLOSE BUTTON) */
+    #pdf-viewer-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      padding: 8px;
+      background: rgba(15, 23, 42, 0.78);
+    }
+    .pdf-viewer-modal {
+      width: min(98vw, 1020px);
+      max-width: 98vw;
+      height: 92vh;
+      height: 92dvh;
+      max-height: 92dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      overflow: hidden;
+      border-radius: 14px;
+      background: #1e293b;
+    }
+    .pdf-viewer-topbar {
+      flex-shrink: 0;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid #334155;
+    }
+    .pdf-viewer-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #f8fafc;
+      max-width: 340px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pdf-viewer-pages {
+      flex: 1;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 10px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      background: #334155;
+    }
+    .pdf-canvas-card {
+      background: #fff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+      max-width: 100%;
+    }
+    .pdf-canvas-card canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+    .pdf-page-badge {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .btn-close-red {
+      background: #dc2626 !important;
+      color: #fff !important;
+      border: 1px solid #ef4444 !important;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    @media print {
+      .amt-pct-wrap.pct-screen-only {
+        justify-content: center !important;
+        padding: 0 2px !important;
+      }
+      .amt-pct-wrap.pct-screen-only .pct-tag {
+        display: none !important;
+      }
+      .amt-pct-wrap .pct-tag {
+        color: #000000 !important;
+      }
+      table.arr-print-tbl th, table.arr-print-tbl tr.tot-row td,
+      table.vihit-pdf-tbl tr.slab-div-row td,
+      table.full29-tbl th, table.full29-tbl tr.tot29-row td, table.full29-tbl tr.net29-row td { background: #fff !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell" class="hidden">
+    <main class="container">
+
+      <!-- TOP TEACHER SELECTOR + PDF.JS AUTO-PARSER -->
+      <div class="section-card no-print">
+        <div class="section-title">
+          <span>💰 एरियर कैलकुलेटर, HRMS पे-स्लिप ऑटो-पार्सर एवं शपथ पत्र</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="btn-save-arrear" onclick="saveCurrentArrear()">💾 इस शिक्षक का एरियर सेव करें</button>
+            <button class="btn btn-light btn-sm" onclick="addEmptyMonthRow()">➕ माह जोड़ें</button>
+            <button class="btn btn-danger btn-sm" onclick="clearMonthRows()">🗑️ टेबल खाली करें</button>
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:11px;">
+          <div class="field">
+            <label>शिक्षक चुनें (मास्टर सूची से)</label>
+            <select id="arr-teacher-sel" onchange="onTeacherSelect(this.value)"></select>
+          </div>
+          <div class="field">
+            <label>एरियर शीट शीर्षक (प्रिंट हेडिंग)</label>
+            <input type="text" id="arr-sheet-title" value="YEARLY INCREMENT, DA & HRA ARREAR" oninput="renderPrintPreview()" />
+          </div>
+          <div class="field">
+            <label>पूर्व में प्राप्त DA Arrear (₹) — घटाएँ (-)</label>
+            <input type="number" id="arr-prev-da" value="0" oninput="recalcAndRender()" />
+          </div>
+          <div class="field">
+            <label>प्राप्त DA Arrear विवरण (लेबल)</label>
+            <input type="text" id="arr-prev-da-lbl" value="Received D.A. Arrear (-)" oninput="renderPrintPreview()" />
+          </div>
+        </div>
+
+        <!-- PDF.JS AUTO-UPLOAD BOX -->
+        <div class="upload-drop">
+          <div>
+            <strong style="font-size:0.86rem; color:#1e3a8a;">📄 HRMS Pay Slip PDF ऑटो-रीडर (X-Y सटीक कॉलम डिटेक्शन)</strong>
+            <div style="font-size:0.75rem; color:#334155;">
+              केवल <strong>Yearly Pay Slip (2025-26 / 2026-27)</strong> अपलोड करें — Basic, DA, HRA, Medical, GIS, NPS, Prof. Tax व पहले मिला DA Arrear हर महीने सटीक भर जाएगा।
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label id="auto-save-pdf-wrap" style="font-size:0.75rem; font-weight:600; display:inline-flex; align-items:center; gap:4px; cursor:pointer; color:#1e3a8a;">
+              <input type="checkbox" id="chk-auto-save-pdf" /> अपलोड पर ऑटो-सेव
+            </label>
+            <button class="btn btn-primary btn-sm" id="btn-parse-pdf" onclick="document.getElementById('hrms-pdf-input').click()">📤 Pay Slip PDF चुनें (1 या अधिक)</button>
+            <input type="file" id="hrms-pdf-input" accept=".pdf" multiple class="hidden" onchange="onHrmsPdfUpload(event)" />
+            <button class="btn btn-exc btn-sm hidden" id="btn-sync-bank-profile" onclick="syncParsedBankToProfile()">💾 Bank/IFSC/PAN प्रोफ़ाइल में सेव</button>
+          </div>
+        </div>
+
+        <!-- UPLOADED & SAVED PDF QUICK VIEW BAR -->
+        <div id="pdf-chips-bar" class="pdf-chips-bar hidden"></div>
+
+        <!-- PARSE SUMMARY BANNER -->
+        <div id="parse-summary-bar" class="hidden" style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:7px 10px; border-radius:8px; font-size:0.78rem; font-weight:600; margin-bottom:10px;"></div>
+
+        <!-- MONTH-RANGE PAYABLE RULE ENGINE -->
+        <div class="toolbar sub-bar" style="gap:6px;">
+          <span style="font-size:0.76rem; font-weight:800; color:#1e3a8a;">⚙️ देय राशि (Payable) नियम:</span>
+          <button class="btn btn-purple btn-sm" onclick="applyBiharDASlabs()">⚡ बिहार DA स्लैब (55/58/60/63%)</button>
+          <select id="rng-from" class="inline-select" style="width:auto;"></select>
+          <span>से</span>
+          <select id="rng-to" class="inline-select" style="width:auto;"></select>
+          <input type="number" id="rng-basic" class="inline-input" style="width:86px;" placeholder="Basic (वैकल्पिक)" />
+          <input type="number" step="0.5" id="rng-da" class="inline-input" style="width:64px;" placeholder="DA %" />
+          <input type="number" step="0.5" id="rng-hra" class="inline-input" style="width:64px;" placeholder="HRA %" />
+          <select id="rng-nps" class="inline-select" style="width:auto;">
+            <option value="keep">NPS: जैसा है</option>
+            <option value="on">NPS: 10% चालू</option>
+            <option value="off">NPS: 0 (बंद)</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="applyRangeRule()">✅ रेंज पर लागू करें</button>
+        </div>
+
+        <!-- INTERACTIVE DATA EDITOR TABLE -->
+        <div class="ed-wrap">
+          <table class="ed-tbl">
+            <thead>
+              <tr>
+                <th rowspan="2">#</th>
+                <th rowspan="2">माह</th>
+                <th colspan="8" style="background:#ecfdf5;">प्राप्त राशि (Received — PDF से ऑटो)</th>
+                <th colspan="5" style="background:#eff6ff;">देय राशि (Payable — नियम / एडिट)</th>
+                <th colspan="5" style="background:#fef3c7;">अंतर (Difference)</th>
+                <th rowspan="2">✕</th>
+              </tr>
+              <tr>
+                <th>Basic</th><th>DA</th><th>HRA</th><th>Med</th><th>GIS</th><th>NPS</th><th>PTax</th><th>Net Rec</th>
+                <th>Basic</th><th>DA%</th><th>HRA%</th><th>NPS?</th><th>Net Pay</th>
+                <th>Basic</th><th>DA</th><th>HRA</th><th>NPS(-)</th><th>Net Diff</th>
+              </tr>
+            </thead>
+            <tbody id="ed-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 8 PRINT FORMAT TABS -->
+      <div class="fmt-tabs no-print">
+        <button class="fmt-btn active" id="ft-vihit_da" onclick="switchFormat('vihit_da')">📄 1. विहित (केवल DA)</button>
+        <button class="fmt-btn" id="ft-vihit_pdf" onclick="switchFormat('vihit_pdf')">📋 2. विहित DA (आधिकारिक @% फ़ॉर्मेट)</button>
+        <button class="fmt-btn" id="ft-vihit_hra" onclick="switchFormat('vihit_hra')">🏠 3. विहित (केवल HRA)</button>
+        <button class="fmt-btn" id="ft-vihit_both" onclick="switchFormat('vihit_both')">📊 4. विहित (DA + HRA दोनों)</button>
+        <button class="fmt-btn" id="ft-register" onclick="switchFormat('register')">📓 5. रजिस्टर सारणी (प्राप्त/देय/अन्तर)</button>
+        <button class="fmt-btn" id="ft-full29" onclick="switchFormat('full29')">📑 6. फुल 29-कॉलम एरियर शीट</button>
+        <button class="fmt-btn" id="ft-shapath" onclick="switchFormat('shapath')">⚖️ 7. शपथ पत्र (हिंदी / English)</button>
+        <button class="fmt-btn" id="ft-abstract" onclick="switchFormat('abstract')">🏫 8. विद्यालय समेकित गोश्वारा</button>
+      </div>
+
+      <!-- SHAPATH PATRA OPTIONS -->
+      <div id="shapath-opts" class="section-card no-print hidden" style="padding:11px 13px;">
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));">
+          <div class="field">
+            <label>भाषा (Language)</label>
+            <select id="sh-lang" onchange="renderPrintPreview()">
+              <option value="hi">हिंदी (नोटरी भोजपुर फ़ॉर्मेट)</option>
+              <option value="en">English (Notary Bhojpur Format)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>वर्तमान विद्यालय योगदान तिथि (DOJ Current)</label>
+            <input type="text" id="sh-doj-current" placeholder="DD.MM.YYYY" oninput="renderPrintPreview()" />
+          </div>
+          <div class="field">
+            <label>शपथ पत्र में राशि चुनें</label>
+            <select id="sh-amt-mode" onchange="renderPrintPreview()">
+              <option value="net">शुद्ध कुल एरियर (Net Arrear)</option>
+              <option value="da">केवल DA Arrear</option>
+              <option value="hra">केवल HRA Arrear</option>
+              <option value="da_hra">DA + HRA Arrear</option>
+              <option value="blank">खाली छोड़ें (हाथ से भरें)</option>
+            </select>
+          </div>
+          <div class="field"><label>पिता / पति का नाम</label><input type="text" id="sh-father" oninput="renderPrintPreview()" /></div>
+          <div class="field"><label>स्थायी पता</label><input type="text" id="sh-addr" oninput="renderPrintPreview()" /></div>
+          <div class="field"><label>अवधि (दिनांक से)</label><input type="text" id="sh-from" placeholder="01.03.2025" oninput="renderPrintPreview()" /></div>
+          <div class="field"><label>अवधि (दिनांक तक)</label><input type="text" id="sh-to" placeholder="30.11.2026" oninput="renderPrintPreview()" /></div>
+          <div class="field">
+            <label>आधार नंबर (केवल प्रिंट हेतु — डेटाबेस में सेव नहीं)</label>
+            <input type="text" inputmode="numeric" id="sh-aadhaar-printonly" placeholder="वैकल्पिक (सेव नहीं होगा)" autocomplete="off" oninput="renderPrintPreview()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- PRINT & MARGIN CONTROLS -->
+      <div class="print-controls no-print" id="arr-controls"></div>
+
+      <!-- LIVE PRINT SHEET PREVIEW -->
+      <div class="sheets-viewport" id="arr-preview"></div>
+    </main>
+  </div>
+
+  <!-- MOBILE-SAFE IN-PAGE PDF.JS CANVAS VIEWER MODAL -->
+  <div class="modal-backdrop no-print" id="pdf-viewer-modal" onclick="if(event.target===this) closePdfViewer()">
+    <div class="modal pdf-viewer-modal">
+      <div class="pdf-viewer-topbar">
+        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+          <span class="pdf-viewer-title" id="pdf-viewer-title">📄 PDF प्रिव्यू</span>
+          <span class="badge badge-blue" id="pdf-viewer-count">लोड हो रहा...</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-dark btn-sm" onclick="zoomPdfViewer(-0.25)">🔍−</button>
+          <span id="pdf-zoom-lbl" style="font-size:0.75rem; font-weight:700; min-width:38px; text-align:center;">100%</span>
+          <button type="button" class="btn btn-dark btn-sm" onclick="zoomPdfViewer(0.25)">🔍+</button>
+          <a class="btn btn-primary btn-sm" id="pdf-viewer-newtab" href="#" target="_blank" rel="noopener">↗️ नया टैब</a>
+          <button type="button" class="btn-close-red" onclick="closePdfViewer()">✕ बंद करें</button>
+        </div>
+      </div>
+      <div class="pdf-viewer-pages" id="pdf-viewer-pages"></div>
+    </div>
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const MONTHS_HI = ['जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितम्बर', 'अक्टूबर', 'नवम्बर', 'दिसम्बर'];
+    const COLGROUP_29 = `<colgroup><col style="width:1.9%;" /><col style="width:4.3%;" /><col style="width:3.7%;" /><col style="width:3.7%;" /><col style="width:3.3%;" /><col style="width:3.0%;" /><col style="width:4.3%;" /><col style="width:3.5%;" /><col style="width:2.2%;" /><col style="width:2.6%;" /><col style="width:3.7%;" /><col style="width:4.4%;" /><col style="width:3.7%;" /><col style="width:3.7%;" /><col style="width:3.3%;" /><col style="width:3.0%;" /><col style="width:4.3%;" /><col style="width:3.5%;" /><col style="width:2.2%;" /><col style="width:2.6%;" /><col style="width:3.7%;" /><col style="width:4.4%;" /><col style="width:3.8%;" /><col style="width:3.9%;" /><col style="width:3.7%;" /><col style="width:2.8%;" /><col style="width:3.6%;" /><col style="width:2.4%;" /><col style="width:4.8%;" /></colgroup>`;
+
+    let activeFormat = 'vihit_da';
+    let selectedTeacherId = '';
+    let parsedBankMeta = null;
+    let uploadedPdfs = []; // { name, file, blobUrl, saved }
+    let rows = [];
+
+    // PDF.js in-page canvas viewer state
+    let viewerState = {
+      source: null,     // { type: 'file', file } | { type: 'url', url }
+      newTabUrl: '#',
+      title: '',
+      zoom: 1.0,
+      renderToken: 0
+    };
+
+    let pCfg = {
+      leftCm: 1.2,
+      topCm: 0.6,
+      stampTopCm: 4.0,
+      fontSize: 8.5,
+      headerSize: 12.0,
+      rowHeight: 22,
+      rowsPerPage29: 12,
+      paper: 'A4',
+      pctMode: 'screen',       // 'both' (screen + print) | 'screen' (screen only) | 'none' (hidden)
+      onlyDiffRows: false,
+      vihitPdfMode: 'auto',    // 'auto' (grouped by actual slabs) | 'fixed2526' (exact Jan-Jun 25 & Jul-Oct 26 template)
+      vihitPdfOnlyDiff: true,
+      vihitPdfOrient: 'landscape'
+    };
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && document.getElementById('pdf-viewer-modal').classList.contains('open')) {
+        closePdfViewer();
+      }
+    });
+
+    function initPage() {
+      const teachers = MBHS.getMasterTeachers().filter(t => t.pdfTarget !== 'TRANSFERRED');
+      const sel = document.getElementById('arr-teacher-sel');
+      sel.innerHTML = teachers.map(t => `<option value="${MBHS.esc(t.id)}">${MBHS.esc(t.name)} (${MBHS.esc(t.pdfTarget)} ${MBHS.esc(t.teacherClass || '')})</option>`).join('');
+      if (MBHS.role !== 'admin') {
+        document.getElementById('btn-save-arrear').classList.add('hidden');
+        document.getElementById('auto-save-pdf-wrap').classList.add('hidden');
+      }
+      if (teachers.length) {
+        selectedTeacherId = teachers[0].id;
+        sel.value = selectedTeacherId;
+        loadTeacherArrear(selectedTeacherId);
+      }
+      renderControls();
+      renderPrintPreview();
+    }
+
+    function getSelectedTeacher() {
+      return MBHS.state.teachers.find(t => t.id === selectedTeacherId) || {};
+    }
+
+    function onTeacherSelect(tid) {
+      selectedTeacherId = tid;
+      parsedBankMeta = null;
+      uploadedPdfs = [];
+      document.getElementById('btn-sync-bank-profile').classList.add('hidden');
+      document.getElementById('parse-summary-bar').classList.add('hidden');
+      loadTeacherArrear(tid);
+    }
+
+    function loadTeacherArrear(tid) {
+      const t = getSelectedTeacher();
+      const saved = MBHS.state.arrears && MBHS.state.arrears[tid];
+      if (saved && Array.isArray(saved.rows)) {
+        rows = JSON.parse(JSON.stringify(saved.rows));
+        document.getElementById('arr-sheet-title').value = saved.sheetTitle || defaultSheetTitle(t);
+        document.getElementById('arr-prev-da').value = saved.prevDaArrear || 0;
+        document.getElementById('arr-prev-da-lbl').value = saved.prevDaLabel || 'Received D.A. Arrear (-)';
+      } else {
+        rows = [];
+        document.getElementById('arr-sheet-title').value = defaultSheetTitle(t);
+        document.getElementById('arr-prev-da').value = 0;
+        document.getElementById('arr-prev-da-lbl').value = 'Received D.A. Arrear (-)';
+      }
+      document.getElementById('sh-father').value = t.fatherName || '';
+      document.getElementById('sh-addr').value = t.address || '';
+      document.getElementById('sh-doj-current').value = t.dojCurrent || t.dojService || '';
+      syncDateRangeFromRows();
+      renderPdfChipsBar();
+      recalcAndRender();
+    }
+
+    function defaultSheetTitle(t) {
+      const cat = t.pdfTarget === 'EXC' ? `EXCLUSIVE-${t.subType || '1'}` : `BPSC ${t.subType || ''}`;
+      return `${cat} (${t.teacherClass || ''}) YEARLY INCREMENT, DA & HRA ARREAR`.replace(/\s+/g, ' ').trim();
+    }
+
+    /* ===== UPLOADED & SAVED PDF CHIPS + MOBILE-SAFE PDF.JS CANVAS VIEWER ===== */
+    function renderPdfChipsBar() {
+      const bar = document.getElementById('pdf-chips-bar');
+      const t = getSelectedTeacher();
+      const savedDocs = (t.documents || []).filter(d => d && d.url);
+      const savedNames = new Set(savedDocs.map(d => (d.name || '').toLowerCase()));
+      // Hide temporary uploaded chip once saved into t.documents so no duplicate chip appears!
+      const unsavedUploads = uploadedPdfs.filter(u => !u.saved && !savedNames.has(u.name.toLowerCase()));
+
+      if (!unsavedUploads.length && !savedDocs.length) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      const isAdmin = MBHS.role === 'admin';
+
+      const upHtml = unsavedUploads.map(u => {
+        const origIdx = uploadedPdfs.indexOf(u);
+        return `
+          <div class="pdf-chip">
+            <span>📄 ${MBHS.esc(u.name)}</span>
+            <button type="button" class="btn btn-primary btn-xs" onclick="openLocalPdfViewer(${origIdx})">👁️ प्रिव्यू</button>
+            <a class="btn btn-light btn-xs" href="${MBHS.esc(u.blobUrl)}" target="_blank" rel="noopener" title="नए टैब में खोलें">↗️</a>
+            ${isAdmin ? `<button type="button" class="btn btn-exc btn-xs" id="btn-cloud-pdf-${origIdx}" onclick="saveUploadedPdfToProfile(${origIdx})">☁️ सेव</button>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const savedHtml = savedDocs.map((d, di) => `
+        <div class="pdf-chip" style="border-color:#6ee7b7; color:#065f46;">
+          <span>📎 ${MBHS.esc(d.label || d.name || 'Saved PDF')}</span>
+          <button type="button" class="btn btn-exc btn-xs" onclick="openSavedDocViewer(${di})">👁️ प्रिव्यू</button>
+          <a class="btn btn-light btn-xs" href="${MBHS.esc(d.url)}" target="_blank" rel="noopener" title="नए टैब में खोलें">↗️</a>
+        </div>
+      `).join('');
+
+      bar.innerHTML = `<span style="font-size:0.75rem; font-weight:700; color:#334155;">📂 Pay Slip PDF:</span>` + upHtml + savedHtml;
+    }
+
+    function openLocalPdfViewer(idx) {
+      const u = uploadedPdfs[idx];
+      if (!u) return;
+      viewerState.source = { type: 'file', file: u.file };
+      viewerState.newTabUrl = u.blobUrl;
+      viewerState.title = u.name;
+      viewerState.zoom = 1.0;
+      openPdfViewerModal();
+    }
+
+    function openSavedDocViewer(docIdx) {
+      const t = getSelectedTeacher();
+      const d = (t.documents || []).filter(x => x && x.url)[docIdx];
+      if (!d) return;
+      // If we also have the exact local file in memory from this session, use it for instant offline canvas render!
+      const localMatch = uploadedPdfs.find(u => u.name.toLowerCase() === (d.name || '').toLowerCase());
+      viewerState.source = localMatch ? { type: 'file', file: localMatch.file } : { type: 'url', url: d.url };
+      viewerState.newTabUrl = d.url;
+      viewerState.title = d.label || d.name || 'Document';
+      viewerState.zoom = 1.0;
+      openPdfViewerModal();
+    }
+
+    function openPdfViewerModal() {
+      document.getElementById('pdf-viewer-title').textContent = '📄 ' + viewerState.title;
+      document.getElementById('pdf-viewer-newtab').href = viewerState.newTabUrl;
+      document.getElementById('pdf-zoom-lbl').textContent = Math.round(viewerState.zoom * 100) + '%';
+      document.getElementById('pdf-viewer-modal').classList.add('open');
+      renderPdfViewerCanvases();
+    }
+
+    function zoomPdfViewer(delta) {
+      viewerState.zoom = Math.min(2.5, Math.max(0.6, Math.round((viewerState.zoom + delta) * 100) / 100));
+      document.getElementById('pdf-zoom-lbl').textContent = Math.round(viewerState.zoom * 100) + '%';
+      renderPdfViewerCanvases();
+    }
+
+    function closePdfViewer() {
+      viewerState.renderToken++;
+      document.getElementById('pdf-viewer-modal').classList.remove('open');
+      document.getElementById('pdf-viewer-pages').innerHTML = '';
+    }
+
+    async function renderPdfViewerCanvases() {
+      const token = ++viewerState.renderToken;
+      const box = document.getElementById('pdf-viewer-pages');
+      const cntEl = document.getElementById('pdf-viewer-count');
+      cntEl.textContent = 'लोड हो रहा...';
+      box.innerHTML = `<div style="color:#e2e8f0; padding:32px; font-weight:600;">⏳ PDF पेज तैयार हो रहे हैं...</div>`;
+
+      try {
+        // Check if saved document is an image instead of PDF
+        if (viewerState.source.type === 'url' && /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(viewerState.source.url)) {
+          cntEl.textContent = 'इमेज';
+          box.innerHTML = `<img src="${MBHS.esc(viewerState.source.url)}" style="max-width:100%; border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,0.4);" />`;
+          return;
+        }
+
+        let loadArg;
+        if (viewerState.source.type === 'file') {
+          const buf = await viewerState.source.file.arrayBuffer();
+          loadArg = { data: buf };
+        } else {
+          // Fetch remote Cloudinary PDF cleanly as ArrayBuffer for reliable PDF.js canvas rendering
+          const resp = await fetch(viewerState.source.url);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const buf = await resp.arrayBuffer();
+          loadArg = { data: buf };
+        }
+
+        if (token !== viewerState.renderToken) return;
+        const pdf = await pdfjsLib.getDocument(loadArg).promise;
+        if (token !== viewerState.renderToken) return;
+
+        cntEl.textContent = `${pdf.numPages} पेज`;
+        box.innerHTML = '';
+
+        const availW = Math.max(280, box.clientWidth - 26);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        for (let p = 1; p <= pdf.numPages; p++) {
+          if (token !== viewerState.renderToken) return;
+          const page = await pdf.getPage(p);
+          const baseVp = page.getViewport({ scale: 1 });
+          const fitScale = (availW / baseVp.width) * viewerState.zoom;
+          const vp = page.getViewport({ scale: fitScale });
+
+          const card = document.createElement('div');
+          card.className = 'pdf-canvas-card';
+          card.style.width = Math.round(vp.width) + 'px';
+
+          const badge = document.createElement('div');
+          badge.className = 'pdf-page-badge';
+          badge.textContent = `पेज ${p} / ${pdf.numPages}`;
+          card.appendChild(badge);
+
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(vp.width * dpr);
+          canvas.height = Math.round(vp.height * dpr);
+          canvas.style.width = Math.round(vp.width) + 'px';
+          canvas.style.height = Math.round(vp.height) + 'px';
+          card.appendChild(canvas);
+          box.appendChild(card);
+
+          const ctx = canvas.getContext('2d');
+          ctx.scale(dpr, dpr);
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        }
+      } catch (err) {
+        if (token !== viewerState.renderToken) return;
+        console.error('PDF canvas viewer error:', err);
+        cntEl.textContent = 'प्रीव्यू त्रुटि';
+        box.innerHTML = `
+          <div style="background:#fff; color:#0f172a; padding:22px; border-radius:12px; max-width:420px; text-align:center; margin-top:24px;">
+            <div style="font-size:1.8rem; margin-bottom:6px;">📄</div>
+            <strong>इन-ऐप PDF प्रीव्यू लोड नहीं हो सका</strong>
+            <p style="font-size:0.8rem; color:#475569; margin:8px 0 14px;">
+              Cloudinary Settings → Security में <em>"Allow delivery of PDF and ZIP files"</em> ऑन होना ज़रूरी है। आप नीचे बटन से इसे सीधे नए टैब में खोल सकते हैं:
+            </p>
+            <a class="btn btn-primary" href="${MBHS.esc(viewerState.newTabUrl)}" target="_blank" rel="noopener">↗️ नए टैब में PDF खोलें</a>
+          </div>
+        `;
+      }
+    }
+
+    async function saveUploadedPdfToProfile(idx) {
+      if (MBHS.role !== 'admin') return;
+      const u = uploadedPdfs[idx];
+      const t = MBHS.state.teachers.find(x => x.id === selectedTeacherId);
+      if (!u || !t) return;
+      const btn = document.getElementById('btn-cloud-pdf-' + idx);
+      if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+      try {
+        const up = await MBHS.uploadToCloudinary(u.file, u.name, false);
+        MBHS.pushUndo('Pay Slip PDF सेव');
+        if (!Array.isArray(t.documents)) t.documents = [];
+        t.documents.push({
+          label: u.name.replace(/\.pdf$/i, ''),
+          name: u.name,
+          url: up.url,
+          uploadedAt: Date.now()
+        });
+        u.saved = true;
+        MBHS.saveAdminState(true);
+        renderPdfChipsBar();
+        MBHS.showToast(`☁️ "${u.name}" ${t.name} के प्रोफ़ाइल में सेव हो गया!`);
+      } catch (err) {
+        console.error(err);
+        alert('Cloudinary अपलोड में त्रुटि आई: ' + (err.message || err));
+        if (btn) { btn.disabled = false; btn.textContent = '☁️ सेव'; }
+      }
+    }
+
+    /* ===== BULLETPROOF X-Y COORDINATE HRMS PDF.JS PARSER ===== */
+    function normMonthKey(raw) {
+      const m = String(raw || '').match(/(20\d{2})\s*-?\s*([A-Za-z]{3})/);
+      if (!m) return null;
+      const mi = MONTHS_EN.findIndex(x => x.toLowerCase() === m[2].toLowerCase());
+      if (mi < 0) return null;
+      return {
+        key: `${m[1]}-${String(mi + 1).padStart(2, '0')}`,
+        label: `${MONTHS_EN[mi]}-${m[1].slice(2)}`,
+        year: Number(m[1]),
+        monthNum: mi + 1
+      };
+    }
+
+    function biharDefaultDAPct(year, monthNum) {
+      const ym = year * 100 + monthNum;
+      if (ym <= 202406) return 50;
+      if (ym <= 202412) return 53;
+      if (ym <= 202506) return 55;
+      if (ym <= 202512) return 58;
+      if (ym <= 202606) return 60;
+      return 63;
+    }
+
+    async function extractPdfPageItems(file) {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      const allPages = [];
+
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const vp = page.getViewport({ scale: 1 });
+        const pageH = vp.height;
+        const tc = await page.getTextContent();
+
+        const raw = [];
+        tc.items.forEach(it => {
+          const s = (it.str || '').trim();
+          if (!s) return;
+          const x0 = it.transform[4];
+          const w = (it.width && it.width > 0) ? it.width : (s.length * 4.5);
+          const y = pageH - it.transform[5];
+          raw.push({ x0, x1: x0 + w, x: x0 + w / 2, y, str: s });
+        });
+
+        raw.sort((a, b) => (Math.round(a.y / 2.5) - Math.round(b.y / 2.5)) || (a.x0 - b.x0));
+        const merged = [];
+        for (const it of raw) {
+          const prev = merged[merged.length - 1];
+          if (prev && Math.abs(prev.y - it.y) <= 2.6 && (it.x0 - prev.x1) <= 10 && (it.x0 - prev.x0) < 38) {
+            const isYM = /^20\d{2}-?$/.test(prev.str) && /^-?[A-Za-z]{3}$/.test(it.str);
+            const bothAlpha = /[A-Za-z]/.test(prev.str) && /[A-Za-z:]/.test(it.str) && (it.x0 - prev.x1) <= 7.5;
+            if (isYM || bothAlpha) {
+              prev.str = (prev.str + (isYM ? '' : ' ') + it.str).trim();
+              prev.x1 = Math.max(prev.x1, it.x1);
+              prev.x = (prev.x0 + prev.x1) / 2;
+              continue;
+            }
+          }
+          merged.push({ ...it });
+        }
+
+        const lineMap = new Map();
+        merged.forEach(it => {
+          const ly = Math.round(it.y / 4) * 4;
+          if (!lineMap.has(ly)) lineMap.set(ly, []);
+          lineMap.get(ly).push(it);
+        });
+        const textLines = Array.from(lineMap.keys()).sort((a, b) => a - b)
+          .map(ly => lineMap.get(ly).sort((a, b) => a.x0 - b.x0).map(o => o.str).join(' '))
+          .join('\n');
+
+        allPages.push({ items: merged, text: textLines });
+      }
+      return allPages;
+    }
+
+    async function onHrmsPdfUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      if (!window.pdfjsLib) { alert('PDF.js लाइब्रेरी लोड नहीं हुई (इंटरनेट जांचें)।'); return; }
+
+      const btn = document.getElementById('btn-parse-pdf');
+      btn.disabled = true; btn.textContent = '⏳ PDF पढ़ रहा है...';
+
+      try {
+        const addedIndices = [];
+        files.forEach(f => {
+          if (!uploadedPdfs.some(u => u.name === f.name && u.file.size === f.size)) {
+            uploadedPdfs.push({ name: f.name, file: f, blobUrl: URL.createObjectURL(f), saved: false });
+            addedIndices.push(uploadedPdfs.length - 1);
+          }
+        });
+        renderPdfChipsBar();
+
+        const monthMap = new Map();
+        rows.forEach(r => monthMap.set(r.monthKey, r));
+        let totalDaArrearNet = 0;
+        let totalDaArrearGross = 0;
+        const daArrearNotes = [];
+        let bankMeta = {};
+
+        for (const file of files) {
+          const pages = await extractPdfPageItems(file);
+          const allJoined = pages.map(p => p.text).join('\n===PAGE===\n');
+
+          const panM = allJoined.match(/PAN(?:\s*No)?\s*[:\-]\s*([A-Z]{5}\d{4}[A-Z])/i);
+          if (panM) bankMeta.pan = panM[1].toUpperCase();
+          const bankM = allJoined.match(/Bank\s*Name\s*[:\-]\s*([A-Z0-9\s.&]+?)(?:\n|Bank\s*A\/C|IFSC|$)/i);
+          if (bankM) bankMeta.bankName = bankM[1].trim();
+          const accM = allJoined.match(/Bank\s*A\/C\s*[:\-]\s*(\d{8,20})/i);
+          if (accM) bankMeta.bankAccount = accM[1].trim();
+          const ifscM = allJoined.match(/IFSC(?:\s*Code)?\s*[:\-]\s*([A-Z]{4}0[A-Z0-9]{6})/i);
+          if (ifscM) bankMeta.ifsc = ifscM[1].toUpperCase();
+          const retM = allJoined.match(/Date\s*of\s*Retirement\s*[:\-]\s*(\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{4})/i);
+          if (retM) bankMeta.retirementDate = retM[1].replace(/[-/]/g, '.');
+
+          for (let i = 0; i < pages.length; i++) {
+            const { items, text } = pages[i];
+
+            if (/Summary/i.test(text) && /Arrear/i.test(text)) {
+              const netHdr = items.find(it => (/^Net\s*Amount$/i.test(it.str) || /^Net$/i.test(it.str)) && it.x0 > 240);
+              const grossHdr = items.find(it => (/^Gross\s*Amount$/i.test(it.str) || /^Gross$/i.test(it.str)) && it.x0 > 240);
+              const btHdr = items.find(it => (/^BT\s*Amount$/i.test(it.str) || /^BT$/i.test(it.str)) && it.x0 > 240);
+              if (netHdr && grossHdr) {
+                const netY = netHdr.y, grossY = grossHdr.y, btY = btHdr ? btHdr.y : 9999;
+                const netMonths = [];
+                items.forEach(it => {
+                  if (it.y > netY && it.y < grossY) {
+                    const nm = normMonthKey(it.str);
+                    if (nm && !netMonths.some(m => m.key === nm.key)) netMonths.push({ x: it.x, ...nm });
+                  }
+                });
+                const totItem = items.find(it => it.y > netY && it.y < grossY && /^Total$/i.test(it.str));
+                const totX = totItem ? totItem.x : 765;
+
+                const daRow = items.find(it => it.y > netY && it.y < grossY && it.x0 < 115 && /Arrear/i.test(it.str));
+                if (daRow) {
+                  items.filter(it => Math.abs(it.y - daRow.y) <= 8 && it.x0 >= 95 && /^\d+$/.test(it.str)).forEach(rn => {
+                    const val = Number(rn.str);
+                    if (Math.abs(rn.x - totX) < 28) {
+                      totalDaArrearNet += val;
+                    } else if (val > 0 && netMonths.length) {
+                      const best = netMonths.reduce((a, b) => Math.abs(b.x - rn.x) < Math.abs(a.x - rn.x) ? b : a);
+                      if (Math.abs(best.x - rn.x) < 28) daArrearNotes.push(`${best.label}: ₹${val}`);
+                    }
+                  });
+                }
+
+                const daGrossRow = items.find(it => it.y > grossY && it.y < btY && it.x0 < 115 && /Arrear/i.test(it.str));
+                if (daGrossRow) {
+                  items.filter(it => Math.abs(it.y - daGrossRow.y) <= 8 && it.x0 >= 95 && /^\d+$/.test(it.str)).forEach(rn => {
+                    if (Math.abs(rn.x - totX) < 28) totalDaArrearGross += Number(rn.str);
+                  });
+                }
+              }
+            }
+
+            if (/PayBill/i.test(text) && /Basic/i.test(text)) {
+              const cols = [];
+              items.forEach(it => {
+                if (it.y < 230) {
+                  const nm = normMonthKey(it.str);
+                  if (nm && !cols.some(c => c.key === nm.key)) cols.push({ x: it.x, ...nm });
+                }
+              });
+              cols.sort((a, b) => a.x - b.x);
+              if (!cols.length) continue;
+
+              const totHdr = items.find(it => it.y < 230 && /^Total$/i.test(it.str));
+              const totX = totHdr ? totHdr.x : 765;
+              const colTol = 26;
+
+              const mapRow = (pItems, targetY, yTol = 10) => {
+                const res = {};
+                cols.forEach(c => { res[c.key] = 0; });
+                if (targetY === null || targetY === undefined) return res;
+                pItems.filter(it => Math.abs(it.y - targetY) <= yTol && it.x0 >= 95 && /^\d+$/.test(it.str)).forEach(rn => {
+                  if (Math.abs(rn.x - totX) < colTol) return;
+                  const best = cols.reduce((a, b) => Math.abs(b.x - rn.x) < Math.abs(a.x - rn.x) ? b : a);
+                  if (Math.abs(best.x - rn.x) <= colTol) res[best.key] = Number(rn.str);
+                });
+                return res;
+              };
+
+              const findLabelY = (pItems, regex, minY = 0) => {
+                const sorted = [...pItems].sort((a, b) => a.y - b.y);
+                const hit = sorted.find(it => it.y >= minY && it.x0 < 105 && regex.test(it.str));
+                return hit ? hit.y : null;
+              };
+
+              const earnY = findLabelY(items, /^Earning/i, 210) || 280;
+              const dedY = findLabelY(items, /^Deduction/i, earnY) || 440;
+
+              const mBasic = mapRow(items, findLabelY(items, /^Basic/i, earnY), 8);
+              const mDa = mapRow(items, findLabelY(items, /^Dearness/i, earnY), 10);
+              const mHra = mapRow(items, findLabelY(items, /^House/i, earnY), 10);
+              const mMed = mapRow(items, findLabelY(items, /^Medical/i, earnY), 10);
+              const mGis = mapRow(items, findLabelY(items, /^GIS/i, dedY), 12);
+              const mNps = mapRow(items, findLabelY(items, /^NPS/i, dedY), 10);
+
+              let mPtax = {};
+              cols.forEach(c => { mPtax[c.key] = 0; });
+              if (i + 1 < pages.length) {
+                const nxtItems = pages[i + 1].items;
+                const yPt = findLabelY(nxtItems, /^Professiona|^Prof\./i, 0);
+                if (yPt !== null) mPtax = mapRow(nxtItems, yPt, 10);
+              }
+
+              const tHraPct = parseFloat(getSelectedTeacher().hraPct) || 10;
+              cols.forEach(c => {
+                const rBasic = mBasic[c.key] || 0;
+                if (rBasic <= 0) return;
+                const rDa = mDa[c.key] || 0;
+                const rHra = mHra[c.key] || 0;
+                const rMed = mMed[c.key] || 0;
+                const rGis = mGis[c.key] || 0;
+                const rNps = mNps[c.key] || 0;
+                const rPtax = mPtax[c.key] || 0;
+
+                monthMap.set(c.key, {
+                  monthKey: c.key,
+                  label: c.label,
+                  rBasic, rDa, rHra, rMed, rGis, rNps, rPtax,
+                  pBasic: rBasic,
+                  pDaPct: biharDefaultDAPct(c.year, c.monthNum),
+                  pHraPct: tHraPct,
+                  pMed: rMed || 1000,
+                  pGis: rGis || 30,
+                  pPtax: rPtax,
+                  pNpsOn: rNps > 0,
+                  remark: ''
+                });
+              });
+            }
+
+            const mSlip = text.match(/Pay-Slip\s*For\s*the\s*(20\d{2}-[A-Za-z]{3})/i);
+            if (mSlip) {
+              const mon = normMonthKey(mSlip[1]);
+              if (mon && !monthMap.has(mon.key)) {
+                const getOne = re => { const mm = text.match(re); return mm ? Number(mm[1]) : 0; };
+                const rBasic = getOne(/Basic\s*Pay\s+(\d+)/i);
+                if (rBasic > 0) {
+                  const rDa = getOne(/Dearness\s*Allowance\s+(\d+)/i);
+                  const rHra = getOne(/(?:House\s*Rent\s*Allowance|Rent\s*Allowance\s*House)\s+(\d+)/i);
+                  const rMed = getOne(/Medical\s*Allowance\s+(\d+)/i);
+                  const rGis = getOne(/GIS\s*State\s*Govt\.?\s*Employees\s+(\d+)/i);
+                  const rNps = getOne(/NPS\s*contribution\s*employee\s+(\d+)/i);
+                  const rPtax = getOne(/Professional\s*Tax\s+(\d+)/i);
+                  const tHraPct = parseFloat(getSelectedTeacher().hraPct) || 10;
+                  monthMap.set(mon.key, {
+                    monthKey: mon.key, label: mon.label,
+                    rBasic, rDa, rHra, rMed, rGis, rNps, rPtax,
+                    pBasic: rBasic, pDaPct: biharDefaultDAPct(mon.year, mon.monthNum),
+                    pHraPct: tHraPct, pMed: rMed || 1000, pGis: rGis || 30, pPtax: rPtax,
+                    pNpsOn: rNps > 0, remark: ''
+                  });
+                }
+              }
+            }
+          }
+        }
+
+        rows = Array.from(monthMap.values()).sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+        if (totalDaArrearNet > 0) {
+          document.getElementById('arr-prev-da').value = totalDaArrearNet;
+          document.getElementById('arr-prev-da-lbl').value = `Received D.A. Arrear (${daArrearNotes.join(', ')}) (-)`;
+        }
+
+        if (Object.keys(bankMeta).length > 0 && MBHS.role === 'admin') {
+          parsedBankMeta = bankMeta;
+          document.getElementById('btn-sync-bank-profile').classList.remove('hidden');
+        }
+
+        const sumBar = document.getElementById('parse-summary-bar');
+        sumBar.classList.remove('hidden');
+        sumBar.innerHTML = `✅ सटीक X-Y पार्सिंग पूर्ण: <strong>${rows.length} महीने</strong> (Basic, DA, HRA, Med, GIS, NPS, PTax सहित)`
+          + (totalDaArrearNet > 0 ? ` • पहले मिला DA Arrear (Net): <strong>₹${totalDaArrearNet}</strong> (Gross ₹${totalDaArrearGross})` : '')
+          + (bankMeta.bankAccount ? ` • बैंक: ${bankMeta.bankName || ''} (${bankMeta.bankAccount} / ${bankMeta.ifsc || ''})` : '');
+
+        syncDateRangeFromRows();
+        recalcAndRender();
+        MBHS.showToast(`✅ ${rows.length} माह का पूरा डेटा लोड हो गया!`);
+
+        // Auto-save PDF to Cloudinary if Admin checked 'अपलोड पर ऑटो-सेव'
+        if (MBHS.role === 'admin' && document.getElementById('chk-auto-save-pdf').checked) {
+          for (const idx of addedIndices) {
+            await saveUploadedPdfToProfile(idx);
+          }
+        }
+      } catch (err) {
+        console.error('PDF parse error:', err);
+        alert('PDF पढ़ने में त्रुटि आई: ' + (err.message || err));
+      } finally {
+        btn.disabled = false; btn.textContent = '📤 Pay Slip PDF चुनें (1 या अधिक)';
+        e.target.value = '';
+      }
+    }
+
+    function syncParsedBankToProfile() {
+      if (!parsedBankMeta || MBHS.role !== 'admin') return;
+      const t = MBHS.state.teachers.find(x => x.id === selectedTeacherId);
+      if (!t) return;
+      MBHS.pushUndo('PDF से बैंक विवरण अपडेट');
+      if (parsedBankMeta.bankName) t.bankName = parsedBankMeta.bankName;
+      if (parsedBankMeta.bankAccount) t.bankAccount = parsedBankMeta.bankAccount;
+      if (parsedBankMeta.ifsc) t.ifsc = parsedBankMeta.ifsc;
+      if (parsedBankMeta.pan) t.pan = parsedBankMeta.pan;
+      if (parsedBankMeta.retirementDate) t.retirementDate = parsedBankMeta.retirementDate;
+      MBHS.saveAdminState(true);
+      document.getElementById('btn-sync-bank-profile').classList.add('hidden');
+      renderPrintPreview();
+      MBHS.showToast(`💾 ${t.name} का Bank/IFSC/PAN प्रोफ़ाइल में सेव हो गया!`);
+    }
+
+    /* ===== COMPUTATIONS ===== */
+    function computeRow(r) {
+      const rBasic = Math.round(Number(r.rBasic) || 0);
+      const rDa = Math.round(Number(r.rDa) || 0);
+      const rHra = Math.round(Number(r.rHra) || 0);
+      const rMed = Math.round(Number(r.rMed) || 0);
+      const rGross = rBasic + rDa + rHra + rMed;
+      const rNps = Math.round(Number(r.rNps) || 0);
+      const rGis = Math.round(Number(r.rGis) || 0);
+      const rPtax = Math.round(Number(r.rPtax) || 0);
+      const rTotDed = rNps + rGis + rPtax;
+      const rNet = rGross - rTotDed;
+
+      const pBasic = Math.round(Number(r.pBasic) || 0);
+      const pDa = Math.round(pBasic * (Number(r.pDaPct) || 0) / 100);
+      const pHra = Math.round(pBasic * (Number(r.pHraPct) || 0) / 100);
+      const pMed = Math.round(Number(r.pMed) || 0);
+      const pGross = pBasic + pDa + pHra + pMed;
+      const pNps = r.pNpsOn ? Math.round((pBasic + pDa) * 0.10) : 0;
+      const pGis = Math.round(Number(r.pGis) || 0);
+      const pPtax = Math.round(Number(r.pPtax) || 0);
+      const pTotDed = pNps + pGis + pPtax;
+      const pNet = pGross - pTotDed;
+
+      const dBasic = pBasic - rBasic;
+      const dDa = pDa - rDa;
+      const dHra = pHra - rHra;
+      const dMed = pMed - rMed;
+      const dNps = pNps - rNps;
+      const dGis = pGis - rGis;
+      const dNet = pNet - rNet;
+
+      const rDaPct = rBasic > 0 ? Math.round((rDa / rBasic) * 1000) / 10 : 0;
+      const rHraPct = rBasic > 0 ? Math.round((rHra / rBasic) * 1000) / 10 : 0;
+
+      return {
+        ...r,
+        rBasic, rDa, rHra, rMed, rGross, rNps, rGis, rPtax, rTotDed, rNet, rDaPct, rHraPct,
+        pBasic, pDa, pHra, pMed, pGross, pNps, pGis, pPtax, pTotDed, pNet,
+        dBasic, dDa, dHra, dMed, dNps, dGis, dNet
+      };
+    }
+
+    function computeTotals(computed) {
+      const sum = k => computed.reduce((a, b) => a + (Number(b[k]) || 0), 0);
+      const basicArr = sum('dBasic');
+      const daArr = sum('dDa');
+      const hraArr = sum('dHra');
+      const medArr = sum('dMed');
+      const npsArr = sum('dNps');
+      const gisArr = sum('dGis');
+      const prevDa = Math.round(Number(document.getElementById('arr-prev-da').value) || 0);
+      const grossDiffNet = basicArr + daArr + hraArr + medArr - npsArr - gisArr;
+      const netArrear = grossDiffNet - prevDa;
+      return {
+        rBasic: sum('rBasic'), rDa: sum('rDa'), rHra: sum('rHra'), rMed: sum('rMed'), rGross: sum('rGross'),
+        rNps: sum('rNps'), rGis: sum('rGis'), rPtax: sum('rPtax'), rTotDed: sum('rTotDed'), rNet: sum('rNet'),
+        pBasic: sum('pBasic'), pDa: sum('pDa'), pHra: sum('pHra'), pMed: sum('pMed'), pGross: sum('pGross'),
+        pNps: sum('pNps'), pGis: sum('pGis'), pPtax: sum('pPtax'), pTotDed: sum('pTotDed'), pNet: sum('pNet'),
+        dBasic: basicArr, dDa: daArr, dHra: hraArr, dMed: medArr, dNps: npsArr, dGis: gisArr,
+        dNet: sum('dNet'), prevDa, netArrear
+      };
+    }
+
+    /* ===== RANGE RULES & EDITOR ===== */
+    function syncRangeSelectors() {
+      const f = document.getElementById('rng-from');
+      const t = document.getElementById('rng-to');
+      const opts = rows.map((r, i) => `<option value="${i}">${MBHS.esc(r.label)}</option>`).join('');
+      f.innerHTML = opts || `<option value="">--</option>`;
+      t.innerHTML = opts || `<option value="">--</option>`;
+      if (rows.length) t.value = String(rows.length - 1);
+    }
+
+    function syncDateRangeFromRows() {
+      if (!rows.length) return;
+      const first = rows[0].monthKey.split('-');
+      const last = rows[rows.length - 1].monthKey.split('-');
+      if (first.length === 2) document.getElementById('sh-from').value = `01.${first[1]}.${first[0]}`;
+      if (last.length === 2) {
+        const lastDay = new Date(Number(last[0]), Number(last[1]), 0).getDate();
+        document.getElementById('sh-to').value = `${lastDay}.${last[1]}.${last[0]}`;
+      }
+    }
+
+    function applyBiharDASlabs() {
+      rows.forEach(r => {
+        const [y, m] = (r.monthKey || '2025-01').split('-').map(Number);
+        r.pDaPct = biharDefaultDAPct(y, m);
+      });
+      recalcAndRender();
+      MBHS.showToast('⚡ बिहार सरकार DA स्लैब (55% / 58% / 60% / 63%) लागू हो गए');
+    }
+
+    function applyRangeRule() {
+      if (!rows.length) return;
+      const i1 = Number(document.getElementById('rng-from').value);
+      const i2 = Number(document.getElementById('rng-to').value);
+      const from = Math.min(i1, i2), to = Math.max(i1, i2);
+      const bVal = document.getElementById('rng-basic').value;
+      const daVal = document.getElementById('rng-da').value;
+      const hraVal = document.getElementById('rng-hra').value;
+      const npsMode = document.getElementById('rng-nps').value;
+
+      for (let i = from; i <= to; i++) {
+        if (bVal !== '') rows[i].pBasic = Number(bVal);
+        if (daVal !== '') rows[i].pDaPct = Number(daVal);
+        if (hraVal !== '') rows[i].pHraPct = Number(hraVal);
+        if (npsMode === 'on') rows[i].pNpsOn = true;
+        if (npsMode === 'off') rows[i].pNpsOn = false;
+      }
+      recalcAndRender();
+      MBHS.showToast(`✅ ${rows[from].label} से ${rows[to].label} तक नियम लागू हो गए`);
+    }
+
+    function addEmptyMonthRow() {
+      let nextY = 2025, nextM = 1;
+      if (rows.length) {
+        const [ly, lm] = rows[rows.length - 1].monthKey.split('-').map(Number);
+        nextM = lm === 12 ? 1 : lm + 1;
+        nextY = lm === 12 ? ly + 1 : ly;
+      }
+      const key = `${nextY}-${String(nextM).padStart(2, '0')}`;
+      const prev = rows[rows.length - 1];
+      const baseBasic = prev ? prev.rBasic : (Number(getSelectedTeacher().basicPay) || 31000);
+      rows.push({
+        monthKey: key, label: `${MONTHS_EN[nextM - 1]}-${String(nextY).slice(2)}`,
+        rBasic: baseBasic, rDa: Math.round(baseBasic * 0.5), rHra: Math.round(baseBasic * 0.05),
+        rMed: 1000, rGis: 30, rNps: Math.round((baseBasic * 1.5) * 0.1), rPtax: 0,
+        pBasic: baseBasic, pDaPct: biharDefaultDAPct(nextY, nextM),
+        pHraPct: parseFloat(getSelectedTeacher().hraPct) || 10,
+        pMed: 1000, pGis: 30, pPtax: 0, pNpsOn: true, remark: ''
+      });
+      syncDateRangeFromRows();
+      recalcAndRender();
+    }
+
+    function clearMonthRows() {
+      if (!rows.length || !confirm('सभी माह की पंक्तियाँ हटाएँ?')) return;
+      rows = [];
+      recalcAndRender();
+    }
+
+    function removeMonthRow(idx) {
+      rows.splice(idx, 1);
+      recalcAndRender();
+    }
+
+    function patchRow(idx, k, val) {
+      if (!rows[idx]) return;
+      rows[idx][k] = k === 'pNpsOn' ? !!val : (k === 'label' || k === 'remark' ? val : Number(val));
+      if (k === 'rPtax') rows[idx].pPtax = Number(val);
+      if (k === 'rGis') rows[idx].pGis = Number(val);
+      if (k === 'rMed') rows[idx].pMed = Number(val);
+      recalcAndRender();
+    }
+
+    function recalcAndRender() {
+      syncRangeSelectors();
+      const computed = rows.map(computeRow);
+      const tbody = document.getElementById('ed-tbody');
+      if (!computed.length) {
+        tbody.innerHTML = `<tr><td colspan="21" style="padding:20px; color:var(--muted);">ऊपर <strong>📤 Pay Slip PDF चुनें</strong> पर क्लिक करें या <strong>➕ माह जोड़ें</strong> दबाकर एंट्री शुरू करें।</td></tr>`;
+      } else {
+        tbody.innerHTML = computed.map((c, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><input type="text" class="mon-in" value="${MBHS.esc(c.label)}" onchange="patchRow(${i},'label',this.value)" /></td>
+            <td><input type="number" value="${c.rBasic}" onchange="patchRow(${i},'rBasic',this.value)" /></td>
+            <td>
+              <input type="number" value="${c.rDa}" onchange="patchRow(${i},'rDa',this.value)" />
+              <span class="audit-chip ${c.rDaPct + 0.3 < c.pDaPct ? 'audit-low' : 'audit-ok'}">${c.rDaPct}%</span>
+            </td>
+            <td>
+              <input type="number" value="${c.rHra}" onchange="patchRow(${i},'rHra',this.value)" />
+              <span class="audit-chip ${c.rHraPct + 0.3 < c.pHraPct ? 'audit-low' : 'audit-ok'}">${c.rHraPct}%</span>
+            </td>
+            <td><input type="number" value="${c.rMed}" onchange="patchRow(${i},'rMed',this.value)" /></td>
+            <td><input type="number" class="gis-in" value="${c.rGis}" onchange="patchRow(${i},'rGis',this.value)" /></td>
+            <td><input type="number" value="${c.rNps}" onchange="patchRow(${i},'rNps',this.value)" /></td>
+            <td><input type="number" value="${c.rPtax}" onchange="patchRow(${i},'rPtax',this.value)" /></td>
+            <td style="font-weight:700; color:#065f46;">${c.rNet}</td>
+            <td><input type="number" value="${c.pBasic}" onchange="patchRow(${i},'pBasic',this.value)" /></td>
+            <td><input type="number" step="0.5" class="pct-in" value="${c.pDaPct}" onchange="patchRow(${i},'pDaPct',this.value)" /></td>
+            <td><input type="number" step="0.5" class="pct-in" value="${c.pHraPct}" onchange="patchRow(${i},'pHraPct',this.value)" /></td>
+            <td><input type="checkbox" ${c.pNpsOn ? 'checked' : ''} onchange="patchRow(${i},'pNpsOn',this.checked)" /></td>
+            <td style="font-weight:700;">${c.pNet}</td>
+            <td style="font-weight:700; color:${c.dBasic > 0 ? '#047857' : '#64748b'};">${c.dBasic}</td>
+            <td style="font-weight:700; color:${c.dDa > 0 ? '#047857' : '#64748b'};">${c.dDa}</td>
+            <td style="font-weight:700; color:${c.dHra > 0 ? '#047857' : '#64748b'};">${c.dHra}</td>
+            <td style="font-weight:700; color:#b91c1c;">${c.dNps}</td>
+            <td style="font-weight:800; color:#1d4ed8;">${c.dNet}</td>
+            <td><button class="btn btn-danger btn-xs" onclick="removeMonthRow(${i})">✕</button></td>
+          </tr>
+        `).join('');
+      }
+      renderPrintPreview();
+    }
+
+    async function saveCurrentArrear() {
+      if (MBHS.role !== 'admin' || !selectedTeacherId) return;
+      const t = getSelectedTeacher();
+      const computed = rows.map(computeRow);
+      const tot = computeTotals(computed);
+      await MBHS.adminArrearsCol().doc(selectedTeacherId).set({
+        teacherId: selectedTeacherId,
+        teacherName: t.name || '',
+        pdfTarget: t.pdfTarget || '',
+        pran: t.pran || '',
+        sheetTitle: document.getElementById('arr-sheet-title').value,
+        prevDaArrear: Number(document.getElementById('arr-prev-da').value) || 0,
+        prevDaLabel: document.getElementById('arr-prev-da-lbl').value,
+        period: rows.length ? `${rows[0].label} – ${rows[rows.length - 1].label}` : '',
+        summary: {
+          basicArrear: tot.dBasic, daArrear: tot.dDa, hraArrear: tot.dHra,
+          npsArrear: tot.dNps, prevDa: tot.prevDa, netArrear: tot.netArrear
+        },
+        rows: JSON.parse(JSON.stringify(rows)),
+        savedAt: Date.now()
+      });
+      MBHS.showToast(`💾 ${t.name} का एरियर (Net ₹${tot.netArrear}) क्लाउड में सेव हो गया!`);
+    }
+
+    /* ===== FORMAT SWITCHING & PRINT CONTROLS ===== */
+    function switchFormat(fmt) {
+      activeFormat = fmt;
+      ['vihit_da', 'vihit_pdf', 'vihit_hra', 'vihit_both', 'register', 'full29', 'shapath', 'abstract'].forEach(f => {
+        document.getElementById('ft-' + f).classList.toggle('active', f === fmt);
+      });
+      document.getElementById('shapath-opts').classList.toggle('hidden', fmt !== 'shapath');
+      renderControls();
+      renderPrintPreview();
+    }
+
+    function renderControls() {
+      const isShapath = activeFormat === 'shapath';
+      const isAbstract = activeFormat === 'abstract';
+      const isVihitPdf = activeFormat === 'vihit_pdf';
+      const hasSidePct = ['vihit_da', 'vihit_hra', 'vihit_both', 'register'].includes(activeFormat);
+      const isVihitSimple = ['vihit_da', 'vihit_hra', 'vihit_both'].includes(activeFormat);
+      const isFull29 = activeFormat === 'full29';
+      const topVal = isShapath ? pCfg.stampTopCm : pCfg.topCm;
+
+      document.getElementById('arr-controls').innerHTML = `
+        <button class="btn btn-primary" onclick="window.print()">🖨️ प्रिंट / PDF सेव करें</button>
+        ${isAbstract ? `<button class="btn btn-exc" onclick="exportAbstractExcel()">📊 गोश्वारा Excel (.xlsx)</button>` : ''}
+
+        <div class="ctrl-group" style="background:#eff6ff; border-color:#93c5fd;">
+          <span>बायाँ:</span>
+          <button class="btn btn-light btn-sm" onclick="adjP('leftCm', -0.5, 0, 4)">L-</button>
+          <span class="ctrl-val">${pCfg.leftCm.toFixed(1)}cm</span>
+          <button class="btn btn-light btn-sm" onclick="adjP('leftCm', 0.5, 0, 4)">L+</button>
+        </div>
+
+        <div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;">
+          <span>${isShapath ? 'स्टाम्प ऊपर:' : 'ऊपर:'}</span>
+          <button class="btn btn-light btn-sm" onclick="adjP('${isShapath ? 'stampTopCm' : 'topCm'}', -0.5, 0, ${isShapath ? 12 : 4})">T-</button>
+          <span class="ctrl-val">${topVal.toFixed(1)}cm</span>
+          <button class="btn btn-light btn-sm" onclick="adjP('${isShapath ? 'stampTopCm' : 'topCm'}', 0.5, 0, ${isShapath ? 12 : 4})">T+</button>
+        </div>
+
+        <div class="ctrl-group">
+          <span>फ़ॉन्ट:</span>
+          <button class="btn btn-light btn-sm" onclick="adjP('fontSize', -0.5, 6, 13)">A-</button>
+          <span class="ctrl-val">${pCfg.fontSize}pt</span>
+          <button class="btn btn-light btn-sm" onclick="adjP('fontSize', 0.5, 6, 13)">A+</button>
+        </div>
+
+        <div class="ctrl-group">
+          <span>ऊँचाई:</span>
+          <button class="btn btn-light btn-sm" onclick="adjP('rowHeight', -2, 15, 44)">↕-</button>
+          <span class="ctrl-val">${pCfg.rowHeight}px</span>
+          <button class="btn btn-light btn-sm" onclick="adjP('rowHeight', 2, 15, 44)">↕+</button>
+        </div>
+
+        ${hasSidePct ? `
+          <div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;">
+            <span>% डिस्प्ले (दाईं ओर):</span>
+            <select onchange="pCfg.pctMode=this.value; renderPrintPreview()">
+              <option value="both" ${pCfg.pctMode === 'both' ? 'selected' : ''}>प्रिंट सहित दिखाएँ</option>
+              <option value="screen" ${pCfg.pctMode === 'screen' ? 'selected' : ''}>केवल स्क्रीन (प्रिंट में नहीं)</option>
+              <option value="none" ${pCfg.pctMode === 'none' ? 'selected' : ''}>% छिपाएँ</option>
+            </select>
+          </div>
+        ` : ''}
+
+        ${isVihitSimple ? `
+          <div class="ctrl-group">
+            <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+              <input type="checkbox" ${pCfg.onlyDiffRows ? 'checked' : ''} onchange="pCfg.onlyDiffRows=this.checked; renderPrintPreview()" />
+              केवल अंतर वाले माह
+            </label>
+          </div>
+        ` : ''}
+
+        ${isVihitPdf ? `
+          <div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;">
+            <span>फ़ॉर्मेट मोड:</span>
+            <select onchange="pCfg.vihitPdfMode=this.value; renderPrintPreview()">
+              <option value="auto" ${pCfg.vihitPdfMode === 'auto' ? 'selected' : ''}>ऑटो स्लैब (आपके डेटा के अनुसार)</option>
+              <option value="fixed2526" ${pCfg.vihitPdfMode === 'fixed2526' ? 'selected' : ''}>हूबहू PDF (Jan–Jun 25 & Jul–Oct 26)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <span>पेज:</span>
+            <select onchange="pCfg.vihitPdfOrient=this.value; renderPrintPreview()">
+              <option value="landscape" ${pCfg.vihitPdfOrient === 'landscape' ? 'selected' : ''}>Landscape (मूल PDF जैसा)</option>
+              <option value="portrait" ${pCfg.vihitPdfOrient === 'portrait' ? 'selected' : ''}>Portrait</option>
+            </select>
+          </div>
+          ${pCfg.vihitPdfMode === 'auto' ? `
+            <div class="ctrl-group">
+              <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" ${pCfg.vihitPdfOnlyDiff ? 'checked' : ''} onchange="pCfg.vihitPdfOnlyDiff=this.checked; renderPrintPreview()" />
+                केवल DA अंतर वाले माह
+              </label>
+            </div>
+          ` : ''}
+        ` : ''}
+
+        ${isFull29 ? `
+          <div class="ctrl-group">
+            <span>रो/पेज:</span>
+            <select onchange="pCfg.rowsPerPage29=Number(this.value); renderPrintPreview()">
+              <option value="12" ${pCfg.rowsPerPage29 === 12 ? 'selected' : ''}>12 रो (2 पेज साफ़)</option>
+              <option value="14" ${pCfg.rowsPerPage29 === 14 ? 'selected' : ''}>14 रो/पेज</option>
+              <option value="16" ${pCfg.rowsPerPage29 === 16 ? 'selected' : ''}>16 रो/पेज</option>
+              <option value="999" ${pCfg.rowsPerPage29 >= 999 ? 'selected' : ''}>सभी (1 पेज में)</option>
+            </select>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function adjP(k, d, min, max) {
+      pCfg[k] = Math.min(max, Math.max(min, Math.round((pCfg[k] + d) * 10) / 10));
+      renderControls();
+      renderPrintPreview();
+    }
+
+    function hindiMonthLabel(r) {
+      const [y, m] = (r.monthKey || '2025-01').split('-').map(Number);
+      return `${MONTHS_HI[(m || 1) - 1]} ${y}`;
+    }
+
+    /* ===== SIDE-BY-SIDE AMOUNT + RIGHT-ALIGNED @% HELPER ===== */
+    function renderAmtPct(amt, pct, compact = false) {
+      const mode = pCfg.pctMode || 'screen';
+      if (mode === 'none') {
+        return `<div class="amt-pct-wrap no-pct"><span class="amt-val">${amt}</span></div>`;
+      }
+      const cls = ['amt-pct-wrap', compact ? 'compact' : '', mode === 'screen' ? 'pct-screen-only' : ''].filter(Boolean).join(' ');
+      return `<div class="${cls}"><span class="amt-val">${amt}</span><span class="pct-tag">@${pct}%</span></div>`;
+    }
+
+    /* ===== RENDER ALL 8 OFFICIAL FORMATS ===== */
+    function renderPrintPreview() {
+      const isPortrait = activeFormat === 'vihit_da'
+        || activeFormat === 'vihit_hra'
+        || activeFormat === 'shapath'
+        || (activeFormat === 'vihit_pdf' && pCfg.vihitPdfOrient === 'portrait');
+
+      const topCm = activeFormat === 'shapath' ? pCfg.stampTopCm : pCfg.topCm;
+      const root = document.documentElement.style;
+      root.setProperty('--pdf-font-size', pCfg.fontSize + 'pt');
+      root.setProperty('--pdf-header-size', pCfg.headerSize + 'pt');
+      root.setProperty('--pdf-row-height', pCfg.rowHeight + 'px');
+      root.setProperty('--pdf-left-cm', pCfg.leftCm + 'cm');
+      root.setProperty('--pdf-top-cm', topCm + 'cm');
+
+      document.getElementById('arr-page-style').textContent =
+        `@page { size: ${pCfg.paper} ${isPortrait ? 'portrait' : 'landscape'}; margin: ${topCm}cm 0.5cm 0.5cm ${pCfg.leftCm}cm; }`;
+
+      const t = getSelectedTeacher();
+      const s = MBHS.state.settings;
+      const computed = rows.map(computeRow);
+      const tot = computeTotals(computed);
+      const lGuide = pCfg.leftCm >= 0.5 ? `<div class="binding-guide no-print"><span>बायाँ (${pCfg.leftCm.toFixed(1)}cm)</span></div>` : '';
+      const tGuide = topCm >= 0.5 ? `<div class="top-guide no-print"><span>ऊपर (${topCm.toFixed(1)}cm)</span></div>` : '';
+
+      const wrapSheet = (htmlBody, pageLabel) => `
+        <div class="pdf-sheet ${isPortrait ? 'portrait' : ''}">
+          ${lGuide}${tGuide}
+          <div class="page-tag no-print">${MBHS.esc(pageLabel || `बायाँ ${pCfg.leftCm.toFixed(1)}cm • ऊपर ${topCm.toFixed(1)}cm`)}</div>
+          ${htmlBody}
+        </div>
+      `;
+
+      const vihitHdr = (subTitle) => `
+        <h2 style="text-align:center; margin:0 0 6px; text-decoration:underline; font-size:calc(var(--pdf-header-size) + 1pt);">विहित प्रपत्र (${MBHS.esc(subTitle)})</h2>
+        <div style="font-size:calc(var(--pdf-font-size) + 0.5pt); font-weight:700; margin-bottom:8px; line-height:1.55;">
+          1. कर्मचारी का नाम / पदनाम :- <u>${MBHS.esc(t.name || '')} (${MBHS.esc(t.designation || t.teacherClass || '')})</u><br />
+          2. प्राण न० :- <u>${MBHS.esc(t.pran || '')}</u> &nbsp;&nbsp; 3. Teacher ID :- <u>${MBHS.esc(t.teacherId || '')}</u> &nbsp;&nbsp; 4. विद्यालय :- <u>${MBHS.esc(s.schoolName || '')}</u>
+        </div>
+      `;
+
+      let sheetsHtml = '';
+
+      if (activeFormat === 'vihit_da') {
+        const list = pCfg.onlyDiffRows ? computed.filter(c => c.dDa !== 0) : computed;
+        const rTot = list.reduce((a, b) => a + b.rDa, 0);
+        const pTot = list.reduce((a, b) => a + b.pDa, 0);
+        const dTot = list.reduce((a, b) => a + b.dDa, 0);
+        sheetsHtml = wrapSheet(`
+          ${vihitHdr('महंगाई भत्ता अंतर राशि — DA Arrear')}
+          <table class="arr-print-tbl">
+            <thead>
+              <tr>
+                <th style="width:18%;">माह का नाम</th>
+                <th style="width:13%;">मूल वेतन</th>
+                <th style="width:22%;">पूर्व में प्राप्त महंगाई भत्ता की राशि</th>
+                <th style="width:22%;">महंगाई भत्ता दावा की राशि</th>
+                <th style="width:13%;">अंतर राशि</th>
+                <th style="width:12%;">अभियुक्ति</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(c => `
+                <tr>
+                  <td style="text-align:left; padding-left:6px; font-weight:600;">${MBHS.esc(hindiMonthLabel(c))}</td>
+                  <td class="num-nw">${c.pBasic}</td>
+                  <td>${renderAmtPct(c.rDa, c.rDaPct)}</td>
+                  <td>${renderAmtPct(c.pDa, c.pDaPct)}</td>
+                  <td class="num-nw" style="font-weight:700;">${c.dDa}</td>
+                  <td>${MBHS.esc(c.remark || '')}</td>
+                </tr>
+              `).join('')}
+              <tr class="tot-row">
+                <td>कुल योग</td><td>—</td><td class="num-nw">${rTot}</td><td class="num-nw">${pTot}</td><td class="num-nw">${dTot}</td><td></td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="margin-top:8px; font-weight:700; font-size:calc(var(--pdf-font-size) + 0.3pt);">
+            कुल अंतर राशि शब्दों में :- Rupees ${MBHS.esc(MBHS.numberToWords(dTot))}
+          </div>
+          <div style="margin-top:34px; display:flex; justify-content:space-between; font-weight:700; font-size:var(--pdf-font-size);">
+            <div>शिक्षक का हस्ताक्षर</div>
+            <div>प्रधानाध्यापक का हस्ताक्षर एवं मुहर</div>
+          </div>
+        `);
+      } else if (activeFormat === 'vihit_pdf') {
+        /* ===== EXACT REPLICA OF arrear 25-26.pdf ===== */
+        let hdrRecPct = '50';
+        let hdrPayPct = '55';
+        let bodyRowsHtml = '';
+        let totRec = 0, totPay = 0, totDiff = 0;
+
+        if (pCfg.vihitPdfMode === 'fixed2526') {
+          const byKey = new Map(computed.map(c => [c.monthKey, c]));
+          const block1 = [
+            ['2025-01', 'जनवरी 2025'], ['2025-02', 'फरवरी 2025'], ['2025-03', 'मार्च 2025'],
+            ['2025-04', 'अप्रैल 2025'], ['2025-05', 'मई 2025'], ['2025-06', 'जून 2025']
+          ];
+          const block2 = [
+            ['2026-07', 'जुलाई 2026'], ['2026-08', 'अगस्त 2026'],
+            ['2026-09', 'सितम्बर 2026'], ['2026-10', 'अक्टूबर 2026']
+          ];
+          const mkRow = (k, lbl) => {
+            const c = byKey.get(k);
+            if (c) { totRec += c.rDa; totPay += c.pDa; totDiff += c.dDa; }
+            return `<tr>
+              <td class="m-col">${lbl}</td>
+              <td><div class="vihit-cell-edit" contenteditable="true">${c ? c.pBasic : ''}</div></td>
+              <td><div class="vihit-cell-edit" contenteditable="true">${c ? c.rDa : ''}</div></td>
+              <td><div class="vihit-cell-edit" contenteditable="true">${c ? c.pDa : ''}</div></td>
+              <td style="font-weight:700;"><div class="vihit-cell-edit" contenteditable="true">${c ? c.dDa : ''}</div></td>
+              <td><div class="vihit-cell-edit" contenteditable="true">${c ? MBHS.esc(c.remark || '') : ''}</div></td>
+            </tr>`;
+          };
+          bodyRowsHtml = block1.map(([k, l]) => mkRow(k, l)).join('')
+            + `<tr class="slab-div-row"><td></td><td></td><td>@ 60%</td><td>@ 63 %</td><td></td><td></td></tr>`
+            + block2.map(([k, l]) => mkRow(k, l)).join('');
+        } else {
+          // AUTO-SLAB MODE: Groups rows by (rDaPct, pDaPct) and inserts @XX% | @YY% divider row whenever slab changes!
+          const list = pCfg.vihitPdfOnlyDiff ? computed.filter(c => c.dDa !== 0) : computed;
+          if (list.length) {
+            hdrRecPct = String(list[0].rDaPct);
+            hdrPayPct = String(list[0].pDaPct);
+            let prevSlab = `${list[0].rDaPct}|${list[0].pDaPct}`;
+            list.forEach((c, idx) => {
+              const curSlab = `${c.rDaPct}|${c.pDaPct}`;
+              if (idx > 0 && curSlab !== prevSlab) {
+                bodyRowsHtml += `<tr class="slab-div-row"><td></td><td></td><td>@ ${c.rDaPct}%</td><td>@ ${c.pDaPct} %</td><td></td><td></td></tr>`;
+                prevSlab = curSlab;
+              }
+              totRec += c.rDa; totPay += c.pDa; totDiff += c.dDa;
+              bodyRowsHtml += `<tr>
+                <td class="m-col">${MBHS.esc(hindiMonthLabel(c))}</td>
+                <td><div class="vihit-cell-edit" contenteditable="true">${c.pBasic}</div></td>
+                <td><div class="vihit-cell-edit" contenteditable="true">${c.rDa}</div></td>
+                <td><div class="vihit-cell-edit" contenteditable="true">${c.pDa}</div></td>
+                <td style="font-weight:700;"><div class="vihit-cell-edit" contenteditable="true">${c.dDa}</div></td>
+                <td><div class="vihit-cell-edit" contenteditable="true">${MBHS.esc(c.remark || '')}</div></td>
+              </tr>`;
+            });
+          } else {
+            bodyRowsHtml = `<tr><td colspan="6" style="padding:16px; color:#64748b;">कोई DA अंतर डेटा नहीं मिला — ऊपर Pay Slip PDF अपलोड करें या "हूबहू PDF (Jan–Jun 25 & Jul–Oct 26)" मोड चुनें।</td></tr>`;
+          }
+        }
+
+        const empLine = `${t.name || ''}${t.designation ? ' / ' + t.designation : (t.teacherClass ? ' (' + t.teacherClass + ')' : '')}`;
+        sheetsHtml = wrapSheet(`
+          <div class="vihit-pdf-title">विहित प्रपत्र</div>
+          <table class="vihit-pdf-meta">
+            <tr>
+              <td style="width:235px;">1.&nbsp;&nbsp;कर्मचारी का नाम / पदनाम</td>
+              <td style="width:22px; text-align:center;">-</td>
+              <td><span class="vihit-cell-edit" contenteditable="true">${MBHS.esc(empLine)}</span></td>
+            </tr>
+            <tr>
+              <td>2.&nbsp;&nbsp;प्राण न० .</td>
+              <td style="text-align:center;">-</td>
+              <td><span class="vihit-cell-edit" contenteditable="true">${MBHS.esc(t.pran || '')}</span></td>
+            </tr>
+          </table>
+
+          <table class="vihit-pdf-tbl">
+            <colgroup>
+              <col style="width:14%;" /><col style="width:15%;" /><col style="width:20%;" />
+              <col style="width:20%;" /><col style="width:15%;" /><col style="width:16%;" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>माह का नाम</th>
+                <th>मूल वेतन</th>
+                <th>पूर्व में प्राप्त महंगाई भत्ता कि<br />राशि @ ${MBHS.esc(hdrRecPct)}%</th>
+                <th>महंगाई भत्ता दावा की राशि<br />@${MBHS.esc(hdrPayPct)}%</th>
+                <th>अंतर राशि</th>
+                <th>अभियुक्ति</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyRowsHtml}
+              <tr class="tot-pdf-row">
+                <td class="m-col">कुल योग</td>
+                <td></td>
+                <td>${totRec || ''}</td>
+                <td>${totPay || ''}</td>
+                <td>${totDiff || ''}</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="margin-top:52px; text-align:right; padding-right:28px; font-weight:700; font-size:calc(var(--pdf-font-size) + 0.8pt); color:#000;">
+            प्रधानाध्यापक का हस्ताक्षर
+          </div>
+        `, `आधिकारिक विहित प्रपत्र (arrear 25-26.pdf फ़ॉर्मेट) • किसी भी सेल पर क्लिक कर सीधे एडिट करें`);
+      } else if (activeFormat === 'vihit_hra') {
+        const list = pCfg.onlyDiffRows ? computed.filter(c => c.dHra !== 0) : computed;
+        const rTot = list.reduce((a, b) => a + b.rHra, 0);
+        const pTot = list.reduce((a, b) => a + b.pHra, 0);
+        const dTot = list.reduce((a, b) => a + b.dHra, 0);
+        sheetsHtml = wrapSheet(`
+          ${vihitHdr('आवास भत्ता अंतर राशि — HRA Arrear')}
+          <table class="arr-print-tbl">
+            <thead>
+              <tr>
+                <th style="width:18%;">माह का नाम</th>
+                <th style="width:13%;">मूल वेतन</th>
+                <th style="width:22%;">पूर्व में प्राप्त आवास भत्ता (HRA)</th>
+                <th style="width:22%;">आवास भत्ता (HRA) दावा राशि</th>
+                <th style="width:13%;">अंतर राशि</th>
+                <th style="width:12%;">अभियुक्ति</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(c => `
+                <tr>
+                  <td style="text-align:left; padding-left:6px; font-weight:600;">${MBHS.esc(hindiMonthLabel(c))}</td>
+                  <td class="num-nw">${c.pBasic}</td>
+                  <td>${renderAmtPct(c.rHra, c.rHraPct)}</td>
+                  <td>${renderAmtPct(c.pHra, c.pHraPct)}</td>
+                  <td class="num-nw" style="font-weight:700;">${c.dHra}</td>
+                  <td>${MBHS.esc(c.remark || '')}</td>
+                </tr>
+              `).join('')}
+              <tr class="tot-row">
+                <td>कुल योग</td><td>—</td><td class="num-nw">${rTot}</td><td class="num-nw">${pTot}</td><td class="num-nw">${dTot}</td><td></td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="margin-top:8px; font-weight:700; font-size:calc(var(--pdf-font-size) + 0.3pt);">
+            कुल आवास भत्ता अंतर राशि शब्दों में :- Rupees ${MBHS.esc(MBHS.numberToWords(dTot))}
+          </div>
+          <div style="margin-top:34px; display:flex; justify-content:space-between; font-weight:700; font-size:var(--pdf-font-size);">
+            <div>शिक्षक का हस्ताक्षर</div>
+            <div>प्रधानाध्यापक का हस्ताक्षर एवं मुहर</div>
+          </div>
+        `);
+      } else if (activeFormat === 'vihit_both') {
+        const list = pCfg.onlyDiffRows ? computed.filter(c => c.dDa !== 0 || c.dHra !== 0) : computed;
+        const rDaT = list.reduce((a, b) => a + b.rDa, 0), pDaT = list.reduce((a, b) => a + b.pDa, 0), dDaT = list.reduce((a, b) => a + b.dDa, 0);
+        const rHraT = list.reduce((a, b) => a + b.rHra, 0), pHraT = list.reduce((a, b) => a + b.pHra, 0), dHraT = list.reduce((a, b) => a + b.dHra, 0);
+        const gTot = dDaT + dHraT;
+        sheetsHtml = wrapSheet(`
+          ${vihitHdr('DA एवं HRA दोनों अंतर राशि विवरणी')}
+          <table class="arr-print-tbl">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width:11%;">माह का नाम</th>
+                <th rowspan="2" style="width:7%;">मूल वेतन</th>
+                <th colspan="3">महंगाई भत्ता (DA)</th>
+                <th colspan="3">आवास भत्ता (HRA)</th>
+                <th rowspan="2" style="width:9%;">कुल अंतर<br>(DA + HRA)</th>
+                <th rowspan="2" style="width:8%;">अभियुक्ति</th>
+              </tr>
+              <tr>
+                <th>प्राप्त DA</th><th>दावा DA</th><th>अंतर DA</th>
+                <th>प्राप्त HRA</th><th>दावा HRA</th><th>अंतर HRA</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(c => `
+                <tr>
+                  <td style="text-align:left; padding-left:5px; font-weight:600;">${MBHS.esc(hindiMonthLabel(c))}</td>
+                  <td class="num-nw">${c.pBasic}</td>
+                  <td>${renderAmtPct(c.rDa, c.rDaPct, true)}</td>
+                  <td>${renderAmtPct(c.pDa, c.pDaPct, true)}</td>
+                  <td class="num-nw" style="font-weight:700;">${c.dDa}</td>
+                  <td>${renderAmtPct(c.rHra, c.rHraPct, true)}</td>
+                  <td>${renderAmtPct(c.pHra, c.pHraPct, true)}</td>
+                  <td class="num-nw" style="font-weight:700;">${c.dHra}</td>
+                  <td class="num-nw" style="font-weight:800;">${c.dDa + c.dHra}</td>
+                  <td>${MBHS.esc(c.remark || '')}</td>
+                </tr>
+              `).join('')}
+              <tr class="tot-row">
+                <td>कुल योग</td><td>—</td>
+                <td class="num-nw">${rDaT}</td><td class="num-nw">${pDaT}</td><td class="num-nw">${dDaT}</td>
+                <td class="num-nw">${rHraT}</td><td class="num-nw">${pHraT}</td><td class="num-nw">${dHraT}</td>
+                <td class="num-nw">${gTot}</td><td></td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="margin-top:8px; font-weight:700; font-size:calc(var(--pdf-font-size) + 0.3pt);">
+            कुल DA+HRA अंतर राशि :- ₹${gTot} &nbsp;|&nbsp; शब्दों में :- Rupees ${MBHS.esc(MBHS.numberToWords(gTot))}
+          </div>
+          <div style="margin-top:30px; display:flex; justify-content:space-between; font-weight:700; font-size:var(--pdf-font-size); padding:0 16px;">
+            <div>शिक्षक का हस्ताक्षर</div>
+            <div>प्रखंड शिक्षा पदाधिकारी, कोईलवर (भोजपुर)</div>
+            <div>प्रधानाध्यापक का हस्ताक्षर एवं मुहर</div>
+          </div>
+        `);
+      } else if (activeFormat === 'register') {
+        sheetsHtml = wrapSheet(`
+          <div style="text-align:center; font-weight:800; font-size:calc(var(--pdf-header-size) + 0.5pt); margin-bottom:4px;">
+            ${MBHS.esc(s.schoolName || '')} — अंतर वेतन सारणी (प्राप्त / देय / अन्तर)
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:var(--pdf-font-size); font-weight:700; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <span>नाम: ${MBHS.esc(t.name || '')} (${MBHS.esc(t.teacherClass || '')})</span>
+            <span>Teacher ID: ${MBHS.esc(t.teacherId || '')}</span>
+            <span>PRAN: ${MBHS.esc(t.pran || '')}</span>
+          </div>
+          <table class="arr-print-tbl">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width:8%;">माह</th>
+                <th colspan="3">प्राप्त राशि</th>
+                <th colspan="3">देय राशि</th>
+                <th colspan="4">अन्तर राशि</th>
+              </tr>
+              <tr>
+                <th>मूल वेतन</th><th>DA</th><th>HRA</th>
+                <th>मूल वेतन</th><th>DA</th><th>HRA</th>
+                <th>मूल वेतन</th><th>DA</th><th>HRA</th><th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${computed.map(c => {
+                const rowTot = c.dBasic + c.dDa + c.dHra;
+                return `<tr>
+                  <td style="font-weight:700;">${MBHS.esc(c.label)}</td>
+                  <td class="num-nw">${c.rBasic}</td>
+                  <td>${renderAmtPct(c.rDa, c.rDaPct, true)}</td>
+                  <td>${renderAmtPct(c.rHra, c.rHraPct, true)}</td>
+                  <td class="num-nw">${c.pBasic}</td>
+                  <td>${renderAmtPct(c.pDa, c.pDaPct, true)}</td>
+                  <td>${renderAmtPct(c.pHra, c.pHraPct, true)}</td>
+                  <td class="num-nw">${c.dBasic || '—'}</td>
+                  <td class="num-nw">${c.dDa || '—'}</td>
+                  <td class="num-nw">${c.dHra || '—'}</td>
+                  <td class="num-nw" style="font-weight:700;">${rowTot || '—'}</td>
+                </tr>`;
+              }).join('')}
+              <tr class="tot-row">
+                <td>कुल योग</td>
+                <td class="num-nw">${tot.rBasic}</td><td class="num-nw">${tot.rDa}</td><td class="num-nw">${tot.rHra}</td>
+                <td class="num-nw">${tot.pBasic}</td><td class="num-nw">${tot.pDa}</td><td class="num-nw">${tot.pHra}</td>
+                <td class="num-nw">${tot.dBasic}</td><td class="num-nw">${tot.dDa}</td><td class="num-nw">${tot.dHra}</td>
+                <td class="num-nw">${tot.dBasic + tot.dDa + tot.dHra}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="margin-top:8px; font-weight:700; font-size:var(--pdf-font-size);">
+            कुल सकल अन्तर: ₹${tot.dBasic + tot.dDa + tot.dHra} &nbsp;|&nbsp; NPS कटौती (-): ₹${tot.dNps} &nbsp;|&nbsp; पूर्व प्राप्त DA Arrear (-): ₹${tot.prevDa} &nbsp;|&nbsp; <u>शुद्ध देय (Net Arrear): ₹${tot.netArrear}</u> (Rupees ${MBHS.esc(MBHS.numberToWords(tot.netArrear))})
+          </div>
+          <div style="margin-top:30px; display:flex; justify-content:space-between; font-weight:700; font-size:var(--pdf-font-size); padding:0 16px;">
+            <div>प्रखंड शिक्षा पदाधिकारी, कोईलवर (भोजपुर)</div>
+            <div>प्रधानाध्यापक का हस्ताक्षर एवं मुहर</div>
+          </div>
+        `);
+      } else if (activeFormat === 'full29') {
+        const sheetTitle = document.getElementById('arr-sheet-title').value;
+        const prevLbl = document.getElementById('arr-prev-da-lbl').value;
+        const rpp = Number(pCfg.rowsPerPage29) || 12;
+        const chunks = [];
+        if (rpp >= 999 || computed.length <= rpp) chunks.push(computed);
+        else { for (let i = 0; i < computed.length; i += rpp) chunks.push(computed.slice(i, i + rpp)); }
+
+        sheetsHtml = chunks.map((chunk, pIdx) => {
+          const isLast = pIdx === chunks.length - 1;
+          const startSn = (rpp >= 999) ? 0 : pIdx * rpp;
+          const summaryRows = isLast ? `
+            <tr class="tot29-row">
+              <td colspan="2">TOTAL</td>
+              <td>${tot.pBasic}</td><td>${tot.pDa}</td><td>${tot.pHra}</td><td>${tot.pMed}</td><td>${tot.pGross}</td><td>${tot.pNps}</td><td>${tot.pGis}</td><td>${tot.pPtax}</td><td>${tot.pTotDed}</td><td>${tot.pNet}</td>
+              <td>${tot.rBasic}</td><td>${tot.rDa}</td><td>${tot.rHra}</td><td>${tot.rMed}</td><td>${tot.rGross}</td><td>${tot.rNps}</td><td>${tot.rGis}</td><td>${tot.rPtax}</td><td>${tot.rTotDed}</td><td>${tot.rNet}</td>
+              <td>${tot.dBasic}</td><td>${tot.dDa}</td><td>${tot.dHra}</td><td>${tot.dMed}</td><td>${tot.dNps}</td><td>${tot.dGis}</td><td>${tot.dNet}</td>
+            </tr>
+            <tr class="sum29-row"><td colspan="20" style="border:none;"></td><td colspan="7" style="text-align:right;">Basic Arrear</td><td colspan="2">${tot.dBasic}</td></tr>
+            <tr class="sum29-row"><td colspan="20" style="border:none;"></td><td colspan="7" style="text-align:right;">DA Arrear</td><td colspan="2">${tot.dDa}</td></tr>
+            <tr class="sum29-row"><td colspan="20" style="border:none;"></td><td colspan="7" style="text-align:right;">HRA Arrear</td><td colspan="2">${tot.dHra}</td></tr>
+            <tr class="sum29-row"><td colspan="20" style="border:none;"></td><td colspan="7" style="text-align:right;">DEDUCTION (NPS) Arrear (-)</td><td colspan="2">${tot.dNps}</td></tr>
+            <tr class="sum29-row"><td colspan="20" style="border:none;"></td><td colspan="7" style="text-align:right; white-space:normal;">${MBHS.esc(prevLbl)}</td><td colspan="2">${tot.prevDa}</td></tr>
+            <tr class="net29-row"><td colspan="20" style="border:none;"></td><td colspan="7" style="text-align:right;">Net Arrear (₹)</td><td colspan="2">${tot.netArrear}</td></tr>
+          ` : '';
+
+          const footerHtml = isLast ? `
+            <div class="words-line">Rupees ${MBHS.esc(MBHS.numberToWords(tot.netArrear))}</div>
+            <div style="margin-top:24px; display:flex; justify-content:space-between; font-weight:700; font-size:var(--pdf-font-size); padding:0 18px;">
+              <div>प्रखंड शिक्षा पदाधिकारी, कोईलवर (भोजपुर)</div>
+              <div>Signature of Headmaster (${MBHS.esc(s.hmName || '')})</div>
+            </div>
+          ` : `<div style="text-align:right; font-size:0.78rem; font-weight:700; margin-top:6px;">क्रमशः अगले पेज पर (Continued on Page ${pIdx + 2}) →</div>`;
+
+          return wrapSheet(`
+            <table class="meta-29">
+              <tr><td colspan="2" style="text-align:center; font-size:calc(var(--pdf-header-size) - 1pt); font-weight:800;">${MBHS.esc(sheetTitle)}${chunks.length > 1 ? ` (Page ${pIdx + 1}/${chunks.length})` : ''}</td></tr>
+              <tr><td>NAME: ${MBHS.esc(t.name || '')}</td><td>PRAN NO: ${MBHS.esc(t.pran || '')}</td></tr>
+              <tr><td>ESHIKSHAKOSH ID: ${MBHS.esc(t.teacherId || '')}</td><td>ACCOUNT NO: ${MBHS.esc(t.bankAccount || '')}</td></tr>
+              <tr><td>SCHOOL NAME: ${MBHS.esc(s.schoolName || '')}</td><td>IFSC: ${MBHS.esc(t.ifsc || '')}</td></tr>
+              <tr><td>DOJ SERVICE: ${MBHS.esc(t.dojService || '')} &nbsp;|&nbsp; DOJ SCHOOL: ${MBHS.esc(t.dojCurrent || '')}</td><td>PAN NO: ${MBHS.esc(t.pan || '')}</td></tr>
+            </table>
+            <table class="full29-tbl">
+              ${COLGROUP_29}
+              <thead>
+                <tr>
+                  <th colspan="12">Amount Payable</th>
+                  <th colspan="10">Received Amount</th>
+                  <th colspan="7">Difference Amount</th>
+                </tr>
+                <tr>
+                  <th>SN</th><th>Month</th><th>Basic</th><th>DA</th><th>HRA</th><th>Med</th><th>Gross</th><th>NPS</th><th>GIS</th><th>PTax</th><th>Tot<br>Ded</th><th>Net<br>Pay</th>
+                  <th>Basic</th><th>DA</th><th>HRA</th><th>Med</th><th>Gross</th><th>NPS</th><th>GIS</th><th>PTax</th><th>Tot<br>Ded</th><th>Net<br>Pay</th>
+                  <th>Basic</th><th>DA</th><th>HRA</th><th>Med</th><th>NPS</th><th>GIS</th><th>Net<br>Diff</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${chunk.map((c, i) => `
+                  <tr>
+                    <td>${startSn + i + 1}</td><td style="font-weight:700;">${MBHS.esc(c.label)}</td>
+                    <td>${c.pBasic}</td><td>${c.pDa}</td><td>${c.pHra}</td><td>${c.pMed}</td><td>${c.pGross}</td><td>${c.pNps}</td><td>${c.pGis}</td><td>${c.pPtax || ''}</td><td>${c.pTotDed}</td><td style="font-weight:700;">${c.pNet}</td>
+                    <td>${c.rBasic}</td><td>${c.rDa}</td><td>${c.rHra}</td><td>${c.rMed}</td><td>${c.rGross}</td><td>${c.rNps}</td><td>${c.rGis}</td><td>${c.rPtax || ''}</td><td>${c.rTotDed}</td><td style="font-weight:700;">${c.rNet}</td>
+                    <td>${c.dBasic}</td><td>${c.dDa}</td><td>${c.dHra}</td><td>${c.dMed}</td><td>${c.dNps}</td><td>${c.dGis}</td><td style="font-weight:800;">${c.dNet}</td>
+                  </tr>
+                `).join('')}
+                ${summaryRows}
+              </tbody>
+            </table>
+            ${footerHtml}
+          `, `पेज ${pIdx + 1}/${chunks.length} • बायाँ ${pCfg.leftCm.toFixed(1)}cm • ऊपर ${topCm.toFixed(1)}cm`);
+        }).join('');
+      } else if (activeFormat === 'shapath') {
+        const lang = document.getElementById('sh-lang').value;
+        const father = document.getElementById('sh-father').value || '____________________';
+        const addr = document.getElementById('sh-addr').value || '____________________________________________';
+        const dojSchool = document.getElementById('sh-doj-current').value.trim() || t.dojCurrent || t.dojService || '____________';
+        const dFrom = document.getElementById('sh-from').value || '____________';
+        const dTo = document.getElementById('sh-to').value || '____________';
+        const aad = document.getElementById('sh-aadhaar-printonly').value.trim() || '____________________';
+        const desig = t.designation || `विद्यालय अध्यापक (${t.teacherClass || ''})`;
+        const amtMode = document.getElementById('sh-amt-mode').value;
+        let claimAmt = '';
+        if (amtMode === 'net' && tot.netArrear > 0) claimAmt = String(tot.netArrear);
+        else if (amtMode === 'da' && tot.dDa > 0) claimAmt = String(tot.dDa);
+        else if (amtMode === 'hra' && tot.dHra > 0) claimAmt = String(tot.dHra);
+        else if (amtMode === 'da_hra' && (tot.dDa + tot.dHra) > 0) claimAmt = String(tot.dDa + tot.dHra);
+
+        const bodyHtml = lang === 'hi' ? `
+          <div class="affidavit-box">
+            <div style="text-align:center; font-weight:700; line-height:1.5;">
+              समक्ष<br />नोटरी पदाधिकारी, भोजपुर (आरा)
+            </div>
+            <h2>शपथ पत्र</h2>
+            <p>
+              मैं <span class="aff-fill">${MBHS.esc(t.name || '')}</span>, पिता/पति <span class="aff-fill">${MBHS.esc(father)}</span>,
+              स्थायी पता <span class="aff-fill">${MBHS.esc(addr)}</span>,
+              आधार संख्या <span class="aff-fill">${MBHS.esc(aad)}</span>,
+              सत्यनिष्ठा पूर्वक यह शपथ लेता/लेती हूँ कि :-
+            </p>
+            <ol>
+              <li>मैं उपरोक्त पते का स्थाई निवासी हूँ।</li>
+              <li>मैं <span class="aff-fill">${MBHS.esc(s.schoolName || '')}</span> में <span class="aff-fill">${MBHS.esc(desig)}</span> के पद पर दिनांक <span class="aff-fill">${MBHS.esc(dojSchool)}</span> से कार्यरत हूँ।</li>
+              <li>मेरा अवधि दिनांक <span class="aff-fill">${MBHS.esc(dFrom)}</span> से दिनांक <span class="aff-fill">${MBHS.esc(dTo)}</span> तक का बकाया अंतर वेतन (राशि ₹ <span class="aff-fill">${claimAmt || '________'}</span>) का भुगतान विभाग द्वारा किया जाना है।</li>
+              <li>इस दावे की राशि का भुगतान पूर्व में कभी नहीं किया गया है।</li>
+              <li>मेरे द्वारा इस संबंध में कोई भी गलत जानकारी देने पर विभाग मेरे ऊपर कार्रवाई के लिए स्वतंत्र है।</li>
+            </ol>
+            <p>उपरोक्त सभी तथ्य मेरी जानकारी में पूर्णतः सत्य एवं सही हैं। ऊपर वर्णित सभी तथ्यों को पढ़कर एवं समझकर मैंने अपना हस्ताक्षर बना दिया।</p>
+            <div style="margin-top:42px; display:flex; justify-content:space-between; align-items:flex-end;">
+              <div style="font-size:0.85em; line-height:1.5;">
+                <strong>Advocate</strong><br />
+                I identify the deponent who has signed / LTI<br />
+                in my presence.<br />
+                दिनांक : ________________
+              </div>
+              <div style="text-align:center; font-weight:700;">
+                __________________________<br />शपथकर्ता का हस्ताक्षर
+              </div>
+            </div>
+          </div>
+        ` : `
+          <div class="affidavit-box">
+            <div style="text-align:center; font-weight:700; line-height:1.5;">
+              BEFORE THE NOTARY PUBLIC, BHOJPUR (ARRAH)
+            </div>
+            <h2>AFFIDAVIT</h2>
+            <p>
+              I, <span class="aff-fill">${MBHS.esc(t.name || '')}</span>, S/o / W/o <span class="aff-fill">${MBHS.esc(father)}</span>,
+              permanent resident of <span class="aff-fill">${MBHS.esc(addr)}</span>,
+              Aadhaar No. <span class="aff-fill">${MBHS.esc(aad)}</span>,
+              do hereby solemnly affirm and declare as under:
+            </p>
+            <ol>
+              <li>That I am a permanent resident of the above-mentioned address.</li>
+              <li>That I am working as <span class="aff-fill">${MBHS.esc(desig)}</span> at <span class="aff-fill">${MBHS.esc(s.schoolName || '')}</span> since <span class="aff-fill">${MBHS.esc(dojSchool)}</span>.</li>
+              <li>That my arrear / difference salary claim for the period from <span class="aff-fill">${MBHS.esc(dFrom)}</span> to <span class="aff-fill">${MBHS.esc(dTo)}</span> amounting to ₹ <span class="aff-fill">${claimAmt || '________'}</span> is due to be paid by the Education Department.</li>
+              <li>That the claimed arrear amount has never been drawn or paid to me earlier.</li>
+              <li>That if any information furnished by me is found false or incorrect, the Department shall be free to take appropriate action against me.</li>
+            </ol>
+            <p>Verified that the contents of this affidavit are true and correct to the best of my knowledge and belief.</p>
+            <div style="margin-top:42px; display:flex; justify-content:space-between; align-items:flex-end;">
+              <div style="font-size:0.85em; line-height:1.5;">
+                <strong>Advocate</strong><br />
+                I identify the deponent who has signed / LTI<br />
+                in my presence.<br />
+                Date: ________________
+              </div>
+              <div style="text-align:center; font-weight:700;">
+                __________________________<br />Signature of Deponent
+              </div>
+            </div>
+          </div>
+        `;
+        sheetsHtml = wrapSheet(bodyHtml);
+      } else if (activeFormat === 'abstract') {
+        const list = Object.values(MBHS.state.arrears || {}).sort((a, b) => String(a.teacherName || '').localeCompare(String(b.teacherName || '')));
+        const gSum = k => list.reduce((a, b) => a + (Number(b.summary && b.summary[k]) || 0), 0);
+        sheetsHtml = wrapSheet(`
+          <div style="text-align:center; font-weight:800; font-size:calc(var(--pdf-header-size) + 1pt); margin-bottom:6px;">
+            ${MBHS.esc(s.schoolName || '')} — विद्यालय समेकित अंतर वेतन गोश्वारा (Consolidated Arrear Abstract)
+          </div>
+          <table class="arr-print-tbl">
+            <thead>
+              <tr>
+                <th>SL</th><th>शिक्षक का नाम</th><th>श्रेणी</th><th>PRAN NO</th><th>अवधि</th>
+                <th>Basic Arrear</th><th>DA Arrear</th><th>HRA Arrear</th><th>NPS (-)</th><th>प्राप्त DA (-)</th><th>Net Arrear (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.length ? list.map((a, i) => `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td style="text-align:left; padding-left:5px; font-weight:600;">${MBHS.esc(a.teacherName)}</td>
+                  <td>${MBHS.esc(a.pdfTarget)}</td>
+                  <td class="num-nw">${MBHS.esc(a.pran)}</td>
+                  <td>${MBHS.esc(a.period)}</td>
+                  <td class="num-nw">${a.summary?.basicArrear || 0}</td>
+                  <td class="num-nw">${a.summary?.daArrear || 0}</td>
+                  <td class="num-nw">${a.summary?.hraArrear || 0}</td>
+                  <td class="num-nw">${a.summary?.npsArrear || 0}</td>
+                  <td class="num-nw">${a.summary?.prevDa || 0}</td>
+                  <td class="num-nw" style="font-weight:800;">${a.summary?.netArrear || 0}</td>
+                </tr>
+              `).join('') : `<tr><td colspan="11" style="padding:16px;">अभी किसी शिक्षक का एरियर क्लाउड में सेव नहीं किया गया है। ऊपर '💾 इस शिक्षक का एरियर सेव करें' बटन दबाएँ।</td></tr>`}
+              <tr class="tot-row">
+                <td colspan="5">विद्यालय कुल योग (${list.length} शिक्षक)</td>
+                <td class="num-nw">${gSum('basicArrear')}</td><td class="num-nw">${gSum('daArrear')}</td><td class="num-nw">${gSum('hraArrear')}</td>
+                <td class="num-nw">${gSum('npsArrear')}</td><td class="num-nw">${gSum('prevDa')}</td><td class="num-nw">${gSum('netArrear')}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="words-line">Total Net Arrear: Rupees ${MBHS.esc(MBHS.numberToWords(gSum('netArrear')))}</div>
+          <div style="margin-top:28px; display:flex; justify-content:space-between; font-weight:700; font-size:var(--pdf-font-size); padding:0 18px;">
+            <div>प्रखंड शिक्षा पदाधिकारी, कोईलवर (भोजपुर)</div>
+            <div>प्रधानाध्यापक का हस्ताक्षर एवं मुहर (${MBHS.esc(s.hmName || '')})</div>
+          </div>
+        `);
+      }
+
+      document.getElementById('arr-preview').innerHTML = sheetsHtml;
+    }
+
+    function exportAbstractExcel() {
+      if (typeof XLSX === 'undefined') { alert('Excel लाइब्रेरी लोड नहीं हुई।'); return; }
+      const list = Object.values(MBHS.state.arrears || {});
+      const aoa = [['SL', 'Teacher Name', 'Category', 'PRAN', 'Period', 'Basic Arrear', 'DA Arrear', 'HRA Arrear', 'NPS Deduction (-)', 'Received DA (-)', 'Net Arrear']];
+      list.forEach((a, i) => aoa.push([
+        i + 1, a.teacherName, a.pdfTarget, a.pran, a.period,
+        a.summary?.basicArrear || 0, a.summary?.daArrear || 0, a.summary?.hraArrear || 0,
+        a.summary?.npsArrear || 0, a.summary?.prevDa || 0, a.summary?.netArrear || 0
+      ]));
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Arrear_Abstract');
+      XLSX.writeFile(wb, 'MBHS_Consolidated_Arrear_Abstract.xlsx');
+      MBHS.showToast('📊 गोश्वारा Excel डाउनलोड हो गया!');
+    }
+
+    MBHS.boot('arrear', initPage, (ev) => {
+      if (ev === 'arrears' && activeFormat === 'abstract') renderPrintPreview();
+      if (ev === 'remote_main') renderPdfChipsBar();
+    });
+  </script>
+</body>
+</html>
