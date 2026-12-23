@@ -445,11 +445,24 @@
     }
     .hra-ord-row1 {
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: baseline;
       flex-wrap: wrap;
-      gap: 12px;
-      padding-right: 12px;
+      gap: 6px 42px;
+    }
+    .hra-ord-row1 .hra-ord-name {
+      min-width: 38%;
+    }
+    .meta-29-split {
+      display: flex;
+      width: 100%;
+    }
+    .meta-29-split > span {
+      flex: 1;
+      padding: 3px 6px;
+    }
+    .meta-29-split > span + span {
+      border-left: 0.8px solid #000;
     }
     table.hra-ord-tbl {
       width: 100%;
@@ -1022,7 +1035,7 @@
     const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const MONTHS_HI = ['जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितम्बर', 'अक्टूबर', 'नवम्बर', 'दिसम्बर'];
     const COLGROUP_29 = `<colgroup><col style="width:1.9%;" /><col style="width:4.3%;" /><col style="width:3.7%;" /><col style="width:3.7%;" /><col style="width:3.3%;" /><col style="width:3.0%;" /><col style="width:4.3%;" /><col style="width:3.5%;" /><col style="width:2.2%;" /><col style="width:2.6%;" /><col style="width:3.7%;" /><col style="width:4.4%;" /><col style="width:3.7%;" /><col style="width:3.7%;" /><col style="width:3.3%;" /><col style="width:3.0%;" /><col style="width:4.3%;" /><col style="width:3.5%;" /><col style="width:2.2%;" /><col style="width:2.6%;" /><col style="width:3.7%;" /><col style="width:4.4%;" /><col style="width:3.8%;" /><col style="width:3.9%;" /><col style="width:3.7%;" /><col style="width:2.8%;" /><col style="width:3.6%;" /><col style="width:2.4%;" /><col style="width:4.8%;" /></colgroup>`;
-    const FMT_STORE_KEY = 'mbhs_arr_fmt_cfg_v8';
+    const FMT_STORE_KEY = 'mbhs_arr_fmt_cfg_v9';
     const ORDER_PRESET_KEY = 'mbhs_hra_order_presets_v5';
 
     const FORMAT_META = {
@@ -1068,7 +1081,13 @@
       hmNamePos: 'hide', // 'hide' | 'below' | 'above'
       showBeoSig: false,
       showSchoolLine: true,
-      showRemarkCol: false,
+      showRemarkCol: true,
+      showHraEmpId: false,
+      showHraEsksId: false,
+      showFull29Esks: false,
+      showDojService: true,
+      showDojExcl: true,
+      showDojSchool: true,
       rowsPerPage29: 12,
       vihitPdfMode: 'auto',
       vihitPdfOnlyDiff: true
@@ -1078,7 +1097,7 @@
       vihit_da:   { orientation: 'portrait',  fontSize: 9.0, thSize: 9.0, rowHeight: 24, showBeoSig: false, prevArrearMode: 'off' },
       vihit_pdf:  { orientation: 'landscape', fontSize: 9.5, thSize: 9.5, metaSize: 10.0, rowHeight: 26, showTeacherSig: false, showHmSig: true, showSchoolLine: true, prevArrearMode: 'off' },
       vihit_hra:  { orientation: 'portrait',  fontSize: 9.0, thSize: 9.0, rowHeight: 24, deductNps: false, prevArrearMode: 'off' },
-      hra_order:  { orientation: 'landscape', fontSize: 9.5, thSize: 9.2, metaSize: 10.5, rowHeight: 26, deductNps: false, showRemarkCol: false, showTeacherSig: true, showHmSig: true, prevArrearMode: 'off' },
+      hra_order:  { orientation: 'landscape', fontSize: 9.5, thSize: 9.0, metaSize: 10.5, rowHeight: 26, deductNps: false, showRemarkCol: true, showHraEmpId: false, showHraEsksId: false, showTeacherSig: true, showHmSig: true, prevArrearMode: 'off' },
       vihit_both: { orientation: 'landscape', fontSize: 8.5, thSize: 8.3, rowHeight: 23, showBeoSig: true, prevArrearMode: 'off' },
       register:   { orientation: 'landscape', fontSize: 8.5, thSize: 8.3, rowHeight: 22, pctGapPx: 6, showTeacherSig: false, showHmSig: true, showBeoSig: true, prevArrearMode: 'individual' },
       full29:     { orientation: 'landscape', fontSize: 8.5, thSize: 8.3, rowHeight: 21, showTeacherSig: false, showHmSig: true, showBeoSig: true, prevArrearMode: 'individual', rowsPerPage29: 12 },
@@ -1109,15 +1128,55 @@
     ];
     let hraOrderPresets = [];
     function loadHraOrderPresets() {
+      const cloudList = (MBHS.state.settings && Array.isArray(MBHS.state.settings.hraOrderPresets)) ? MBHS.state.settings.hraOrderPresets : [];
+      let localList = [];
       try {
         const raw = JSON.parse(localStorage.getItem(ORDER_PRESET_KEY) || 'null');
-        hraOrderPresets = (Array.isArray(raw) && raw.length) ? raw : JSON.parse(JSON.stringify(DEFAULT_HRA_ORDER_PRESETS));
-      } catch (e) {
-        hraOrderPresets = JSON.parse(JSON.stringify(DEFAULT_HRA_ORDER_PRESETS));
-      }
+        if (Array.isArray(raw)) localList = raw;
+      } catch (e) {}
+      const merged = [];
+      const seen = new Set();
+      [...cloudList, ...localList, ...DEFAULT_HRA_ORDER_PRESETS].forEach(p => {
+        if (!p || !p.orderNo) return;
+        const k = `${String(p.orderNo).trim().toLowerCase()}|${String(p.effDate || '').trim().toLowerCase()}`;
+        if (seen.has(k)) return;
+        seen.add(k);
+        merged.push({ ...p });
+      });
+      hraOrderPresets = merged;
     }
     function saveHraOrderPresetsStorage() {
       try { localStorage.setItem(ORDER_PRESET_KEY, JSON.stringify(hraOrderPresets)); } catch (e) {}
+      if (MBHS.role === 'admin' && MBHS.state.settings) {
+        MBHS.state.settings.hraOrderPresets = JSON.parse(JSON.stringify(hraOrderPresets));
+        MBHS.saveAdminState();
+      }
+    }
+    function autoSaveHraOrderPreset(orderNo, effDate) {
+      const ord = String(orderNo || '').trim();
+      const eff = String(effDate || '').trim();
+      if (!ord) return null;
+      const existing = hraOrderPresets.find(p =>
+        String(p.orderNo || '').trim().toLowerCase() === ord.toLowerCase() &&
+        String(p.effDate || '').trim().toLowerCase() === eff.toLowerCase()
+      );
+      if (existing) {
+        const sel = document.getElementById('hra-ord-preset-sel');
+        if (sel) sel.value = existing.id;
+        return existing;
+      }
+      const p = {
+        id: 'hp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        label: eff ? `पत्रांक ${ord} (${eff})` : `पत्रांक ${ord}`,
+        orderNo: ord,
+        effDate: eff
+      };
+      hraOrderPresets.push(p);
+      saveHraOrderPresetsStorage();
+      renderHraOrderPresetSelect();
+      const sel = document.getElementById('hra-ord-preset-sel');
+      if (sel) sel.value = p.id;
+      return p;
     }
 
     let activeFormat = 'vihit_da';
@@ -1576,8 +1635,11 @@
         rows[i].hraOrderNo = orderNo;
         rows[i].hraEffDate = effDate;
       }
+      const prevLen = hraOrderPresets.length;
+      autoSaveHraOrderPreset(orderNo, effDate);
       renderPrintPreview();
-      MBHS.showToast(`✅ ${rows[from].label} से ${rows[to].label} तक आदेश लागू हो गया`);
+      const addedTxt = hraOrderPresets.length > prevLen ? ' (प्रीसेट ऑटो-सेव ✅)' : '';
+      MBHS.showToast(`✅ ${rows[from].label} से ${rows[to].label} तक आदेश लागू हो गया${addedTxt}`);
     }
 
     function applyHraOrderAll() {
@@ -1585,8 +1647,11 @@
       const orderNo = document.getElementById('ho-order-no').value.trim();
       const effDate = document.getElementById('ho-eff-date').value.trim();
       rows.forEach(r => { r.hraOrderNo = orderNo; r.hraEffDate = effDate; });
+      const prevLen = hraOrderPresets.length;
+      autoSaveHraOrderPreset(orderNo, effDate);
       renderPrintPreview();
-      MBHS.showToast('⚡ सभी माह पर स्वीकृत्यादेश लागू हो गया');
+      const addedTxt = hraOrderPresets.length > prevLen ? ' (प्रीसेट ऑटो-सेव ✅)' : '';
+      MBHS.showToast(`⚡ सभी माह पर स्वीकृत्यादेश लागू हो गया${addedTxt}`);
     }
 
     /* ===== TAP-TO-STYLE FLOATING MINI TOOLBAR ===== */
@@ -2748,10 +2813,18 @@
         ` : ''}
 
         ${isHraOrder ? `
-          <div class="ctrl-group">
+          <div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;">
             <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
               <input type="checkbox" ${c.showRemarkCol ? 'checked' : ''} onchange="setCfg('showRemarkCol', this.checked)" />
               अभियुक्ति कॉलम
+            </label>
+            <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+              <input type="checkbox" ${c.showHraEmpId ? 'checked' : ''} onchange="setCfg('showHraEmpId', this.checked)" />
+              Employee ID
+            </label>
+            <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+              <input type="checkbox" ${c.showHraEsksId ? 'checked' : ''} onchange="setCfg('showHraEsksId', this.checked)" />
+              ESKS ID
             </label>
           </div>
         ` : ''}
@@ -2788,6 +2861,12 @@
               <option value="16" ${c.rowsPerPage29 === 16 ? 'selected' : ''}>16</option>
               <option value="999" ${c.rowsPerPage29 >= 999 ? 'selected' : ''}>सभी (1 पेज)</option>
             </select>
+          </div>
+          <div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;">
+            <label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showFull29Esks ? 'checked' : ''} onchange="setCfg('showFull29Esks', this.checked)" /> ESKS ID</label>
+            <label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showDojService ? 'checked' : ''} onchange="setCfg('showDojService', this.checked)" /> DOJ Service</label>
+            <label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showDojExcl ? 'checked' : ''} onchange="setCfg('showDojExcl', this.checked)" /> DOJ Excl</label>
+            <label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showDojSchool ? 'checked' : ''} onchange="setCfg('showDojSchool', this.checked)" /> DOJ School</label>
           </div>
         ` : ''}
 
@@ -3110,28 +3189,32 @@
           : `BPSC ${t.subType || ''}${t.designation ? ' (' + t.designation + ')' : ''}`.trim();
 
         const fmtOrderLines = (txt) => MBHS.esc(txt || '').replace(/\s*\/\s*/, ' /<br />');
-        const remHdr = c.showRemarkCol ? `<th style="width:10%;">अभियुक्ति</th>` : '';
+        const remHdr = c.showRemarkCol ? `<th style="width:11%;">अभियुक्ति</th>` : '';
+        const hraIdExtras = [
+          c.showHraEmpId ? `Employee ID :- ${MBHS.esc(getEffectiveEmpId(t))}` : '',
+          c.showHraEsksId ? `ESKS ID :- ${MBHS.esc(t.teacherId || '')}` : ''
+        ].filter(Boolean).join(' &nbsp;&nbsp;&nbsp;&nbsp; ');
 
         return wrapSheet(`
           <div class="hra-ord-hdr style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)">
             <div class="hra-ord-row1">
-              <span>कर्मचारी का नाम - ${MBHS.esc(t.name || '')}</span>
+              <span class="hra-ord-name">कर्मचारी का नाम - ${MBHS.esc(t.name || '')}</span>
               <span>पदनाम– ${MBHS.esc(desigDisp)}</span>
             </div>
             <div>विद्यालय नाम- ${MBHS.esc(s.schoolName || '')}</div>
-            <div>प्राण न . :- ${MBHS.esc(t.pran || '')}</div>
+            <div>प्राण न . :- ${MBHS.esc(t.pran || '')}${hraIdExtras ? ' &nbsp;&nbsp;&nbsp;&nbsp; ' + hraIdExtras : ''}</div>
           </div>
 
           <table class="hra-ord-tbl">
             <thead class="style-zone" data-zone="th" onclick="selectStyleZone('th', event)">
               <tr>
-                <th style="width:${c.showRemarkCol ? 12 : 14}%;">माह का नाम</th>
-                <th style="width:10%;">मूल वेतन</th>
-                <th style="width:15%;">पूर्व मे प्राप्त आवास<br />भत्ता की राशि ${MBHS.esc(recPctHdr)}</th>
-                <th style="width:15%;">आवास भत्ता दावा<br />की राशि ${MBHS.esc(payPctHdr)}</th>
-                <th style="width:10%;">अंतर राशि</th>
-                <th style="width:${c.showRemarkCol ? 15 : 19}%;">आवास भत्ता मे संशोधन<br />स्वीकृत्यादेश की संख्या</th>
-                <th style="width:${c.showRemarkCol ? 13 : 17}%;">किस तिथि से वर्धित<br />भुगतान स्वीकृत है</th>
+                <th style="width:${c.showRemarkCol ? 13 : 15}%;">माह का नाम</th>
+                <th style="width:${c.showRemarkCol ? 10 : 11}%;">मूल वेतन</th>
+                <th style="width:${c.showRemarkCol ? 15 : 17}%;">पूर्व मे प्राप्त आवास<br />भत्ता की राशि ${MBHS.esc(recPctHdr)}</th>
+                <th style="width:${c.showRemarkCol ? 15 : 17}%;">आवास भत्ता दावा<br />की राशि ${MBHS.esc(payPctHdr)}</th>
+                <th style="width:${c.showRemarkCol ? 10 : 11}%;">अंतर राशि</th>
+                <th style="width:${c.showRemarkCol ? 14 : 16}%;">आवास भत्ता मे संशोधन<br />स्वीकृत्यादेश की संख्या</th>
+                <th style="width:${c.showRemarkCol ? 12 : 13}%;">किस तिथि से वर्धित<br />भुगतान स्वीकृत है</th>
                 ${remHdr}
               </tr>
             </thead>
@@ -3308,9 +3391,21 @@
             <table class="meta-29">
               <tr><td colspan="2" class="style-zone" data-zone="title" onclick="selectStyleZone('title', event)" style="text-align:center; font-size:calc(var(--pdf-header-size) - 1pt); font-weight:var(--z-title-w);">${MBHS.esc(sheetTitle)}${chunks.length > 1 ? ` (Page ${pIdx + 1}/${chunks.length})` : ''}</td></tr>
               <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)"><td>NAME: ${MBHS.esc(t.name || '')}</td><td>PRAN NO: ${MBHS.esc(t.pran || '')}</td></tr>
-              <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)"><td>EMPLOYEE ID: ${MBHS.esc(getEffectiveEmpId(t))}</td><td>ACCOUNT NO: ${MBHS.esc(t.bankAccount || '')}</td></tr>
+              <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)">
+                ${c.showFull29Esks
+                  ? `<td style="padding:0;"><div class="meta-29-split"><span>EMPLOYEE ID: ${MBHS.esc(getEffectiveEmpId(t))}</span><span>ESKS ID: ${MBHS.esc(t.teacherId || '')}</span></div></td>`
+                  : `<td>EMPLOYEE ID: ${MBHS.esc(getEffectiveEmpId(t))}</td>`}
+                <td>ACCOUNT NO: ${MBHS.esc(t.bankAccount || '')}</td>
+              </tr>
               <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)"><td>SCHOOL NAME: ${MBHS.esc(s.schoolName || '')}</td><td>IFSC: ${MBHS.esc(t.ifsc || '')}</td></tr>
-              <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)"><td>DOJ SERVICE: ${MBHS.esc(t.dojService || '')} &nbsp;|&nbsp; DOJ SCHOOL: ${MBHS.esc(t.dojCurrent || '')}</td><td>PAN NO: ${MBHS.esc(t.pan || '')}</td></tr>
+              <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)">
+                <td>${[
+                  c.showDojService ? `DOJ SERVICE: ${MBHS.esc(t.dojService || '')}` : '',
+                  c.showDojExcl ? `DOJ EXCL: ${MBHS.esc(t.dojExclusive || '')}` : '',
+                  c.showDojSchool ? `DOJ SCHOOL: ${MBHS.esc(t.dojCurrent || '')}` : ''
+                ].filter(Boolean).join(' &nbsp;|&nbsp; ')}</td>
+                <td>PAN NO: ${MBHS.esc(t.pan || '')}</td>
+              </tr>
             </table>
             <table class="full29-tbl">
               ${COLGROUP_29}
@@ -3712,7 +3807,7 @@
 
     MBHS.boot('arrear', initPage, (ev) => {
       if (ev === 'arrears' && activeFormat === 'abstract') renderPrintPreview();
-      if (ev === 'remote_main') renderPdfChipsBar();
+      if (ev === 'remote_main') { loadHraOrderPresets(); renderHraOrderPresetSelect(); renderPdfChipsBar(); }
     });
   </script>
 </body>

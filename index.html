@@ -57,8 +57,8 @@
       background: #fff;
     }
     table.dir-table {
-      width: 1860px;
-      min-width: 1860px;
+      width: 2015px;
+      min-width: 2015px;
       table-layout: fixed;
       border-collapse: separate;
       border-spacing: 0;
@@ -72,6 +72,7 @@
     col.d-empid { width: 132px; }
     col.d-pran  { width: 148px; }
     col.d-dojs  { width: 154px; }
+    col.d-dojex { width: 154px; }
     col.d-dojc  { width: 204px; }
     col.d-mob   { width: 132px; }
     col.d-basic { width: 94px; }
@@ -363,6 +364,7 @@
             <label class="perm-item"><input type="checkbox" id="vf-employeeId" onchange="updateStaffConfigFromUI()" /> Employee ID</label>
             <label class="perm-item"><input type="checkbox" id="vf-pran" onchange="updateStaffConfigFromUI()" /> PRAN No</label>
             <label class="perm-item"><input type="checkbox" id="vf-dojService" onchange="updateStaffConfigFromUI()" /> DOJ in Service</label>
+            <label class="perm-item"><input type="checkbox" id="vf-dojExclusive" onchange="updateStaffConfigFromUI()" /> DOJ Exclusive</label>
             <label class="perm-item"><input type="checkbox" id="vf-dojCurrent" onchange="updateStaffConfigFromUI()" /> DOJ Current School</label>
             <label class="perm-item"><input type="checkbox" id="vf-mobile" onchange="updateStaffConfigFromUI()" /> Mobile No</label>
             <label class="perm-item"><input type="checkbox" id="vf-basicPay" onchange="updateStaffConfigFromUI()" /> Basic Pay</label>
@@ -466,7 +468,7 @@
           <table class="dir-table">
             <colgroup>
               <col class="d-sl" /><col class="d-name" /><col class="d-class" /><col class="d-type" />
-              <col class="d-tid" /><col class="d-empid" /><col class="d-pran" /><col class="d-dojs" /><col class="d-dojc" />
+              <col class="d-tid" /><col class="d-empid" /><col class="d-pran" /><col class="d-dojs" /><col class="d-dojex" /><col class="d-dojc" />
               <col class="d-mob" /><col class="d-basic" /><col class="d-hra" /><col class="d-abs" />
               <col class="d-route" /><col class="d-lock" /><col class="d-edit" />
             </colgroup>
@@ -475,7 +477,7 @@
                 <th class="col-sticky-1" style="text-align:center;">#</th>
                 <th class="col-sticky-2">शिक्षक का नाम / विषय</th>
                 <th>CLASS</th><th>TRE/EXC</th><th>ESKS ID</th><th>EMPLOYEE ID</th><th>PRAN NO</th>
-                <th>DOJ Service (📅)</th><th>DOJ Current (📅 / =Svc)</th>
+                <th>DOJ Service (📅)</th><th>DOJ EXCL (📅)</th><th>DOJ Current (📅 / =Svc)</th>
                 <th>Mobile No</th><th>Basic</th><th>HRA %</th><th>Absenty</th>
                 <th>किस PDF में?</th><th style="text-align:center;">लॉक</th><th style="text-align:center;">प्रोफ़ाइल / डॉक</th>
               </tr>
@@ -505,11 +507,11 @@
     <div class="modal">
       <div class="modal-hdr">
         <h3 id="modal-title">✏️ शिक्षक प्रोफ़ाइल</h3>
-        <button class="btn btn-light btn-sm" onclick="closeModal()">✕ बंद करें</button>
+        <button class="btn btn-light btn-sm" data-always-enabled="1" onclick="closeModal()">✕ बंद करें</button>
       </div>
       <div id="modal-lock-notice" class="hidden" style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:8px 11px; border-radius:8px; font-size:0.8rem; font-weight:600; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
         <span id="modal-lock-notice-txt"></span>
-        <button class="btn btn-warn btn-sm" id="modal-quick-unlock-btn" onclick="unlockTeacherInModal()">🔓 अभी अनलॉक करें</button>
+        <button class="btn btn-warn btn-sm" id="modal-quick-unlock-btn" data-always-enabled="1" onclick="unlockTeacherInModal()">🔓 अभी अनलॉक करें</button>
       </div>
       <input type="hidden" id="m-id" />
 
@@ -553,6 +555,7 @@
         <div class="field"><label>EMPLOYEE ID (HRMS — PDF से ऑटो-सिंक)</label><input type="text" id="m-empId" placeholder="जैसे: 40123456" /></div>
         <div class="field"><label>PRAN NO (12 अंक)</label><input type="text" inputmode="numeric" id="m-pran" /></div>
         <div class="field"><label>DOJ in Service</label><input type="date" id="m-dojs" /></div>
+        <div class="field"><label>DOJ EXCL (Exclusive Teacher)</label><input type="date" id="m-dojExcl" /></div>
         <div class="field">
           <label>DOJ in Current School <button type="button" class="btn-copy-svc" style="margin-left:4px;" onclick="copyServiceToCurrentInModal()">= Service</button></label>
           <input type="date" id="m-dojc" />
@@ -605,7 +608,7 @@
       <div class="modal-footer">
         <button class="btn btn-danger btn-sm" id="m-delete-btn" onclick="deleteTeacherFromModal()">🗑️ हटाएँ</button>
         <div style="display:flex; gap:8px;">
-          <button class="btn btn-light" onclick="closeModal()">रद्द करें</button>
+          <button class="btn btn-light" data-always-enabled="1" onclick="closeModal()">रद्द करें</button>
           <button class="btn btn-primary" id="m-save-btn" onclick="saveTeacherFromModal()">💾 सेव करें</button>
         </div>
       </div>
@@ -719,7 +722,7 @@ service cloud.firestore {
     }
 
     const PERM_KEYS = ['viewAbsenty', 'allowStaffEditAbsenty', 'allowStaffDraftSave', 'viewDirectory', 'viewPrintBuilder', 'viewArrear', 'viewArchive'];
-    const VF_KEYS = ['teacherClass', 'subType', 'teacherId', 'employeeId', 'pran', 'dojService', 'dojCurrent', 'mobile', 'basicPay', 'hraPct', 'hra', 'designation', 'subject', 'bankDetails', 'pan', 'personalInfo', 'photo', 'documents', 'customFields'];
+    const VF_KEYS = ['teacherClass', 'subType', 'teacherId', 'employeeId', 'pran', 'dojService', 'dojExclusive', 'dojCurrent', 'mobile', 'basicPay', 'hraPct', 'hra', 'designation', 'subject', 'bankDetails', 'pan', 'personalInfo', 'photo', 'documents', 'customFields'];
 
     function syncStaffConfigToUI() {
       const sc = MBHS.state.settings.staffConfig || MBHS.DEFAULT_STAFF_CONFIG;
@@ -965,7 +968,7 @@ service cloud.firestore {
     function renderTable(list) {
       const tbody = document.getElementById('dir-tbody');
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="16" style="text-align:center; padding:24px; color:var(--muted);">कोई शिक्षक नहीं मिला।</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="17" style="text-align:center; padding:24px; color:var(--muted);">कोई शिक्षक नहीं मिला।</td></tr>`;
         return;
       }
       tbody.innerHTML = list.map((t, idx) => {
@@ -1003,6 +1006,7 @@ service cloud.firestore {
           <td><input ${lk('employeeId')} type="text" class="inline-input" placeholder="HRMS Emp ID" value="${MBHS.esc(t.employeeId || '')}" onchange="patchField('${t.id}','employeeId',this.value)" /></td>
           <td><input ${lk('pran')} type="text" inputmode="numeric" class="inline-input ${!t.pran && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${MBHS.esc(t.pran || '')}" onchange="patchField('${t.id}','pran',this.value)" /></td>
           <td><input ${lk('dojService')} type="date" class="inline-date ${!t.dojService && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${MBHS.esc(MBHS.toISODate(t.dojService))}" onchange="patchDateField('${t.id}','dojService',this.value)" /></td>
+          <td><input ${lk('dojExclusive')} type="date" class="inline-date" title="Date of Joining as Exclusive Teacher" value="${MBHS.esc(MBHS.toISODate(t.dojExclusive))}" onchange="patchDateField('${t.id}','dojExclusive',this.value)" /></td>
           <td>
             <div class="doj-flex">
               <input ${lk('dojCurrent')} type="date" class="inline-date" value="${MBHS.esc(MBHS.toISODate(t.dojCurrent))}" onchange="patchDateField('${t.id}','dojCurrent',this.value)" />
@@ -1068,6 +1072,7 @@ service cloud.firestore {
             <div class="t-kv ${!t.pran ? 'kv-miss' : ''}"><span class="k">PRAN NO</span><span class="v">${MBHS.esc(t.pran || '--')}</span></div>
             <div class="t-kv"><span class="k">MOBILE</span><span class="v">${MBHS.esc(t.mobile || '--')}</span></div>
             <div class="t-kv ${!t.dojService ? 'kv-miss' : ''}"><span class="k">DOJ SERVICE</span><span class="v">${MBHS.esc(t.dojService || '--')}</span></div>
+            <div class="t-kv"><span class="k">DOJ EXCL</span><span class="v">${MBHS.esc(t.dojExclusive || '--')}</span></div>
             <div class="t-kv"><span class="k">DOJ CURRENT <button type="button" class="btn-copy-svc" style="padding:0 4px; font-size:0.62rem;" onclick="copyIndividualDoj('${t.id}')">=Svc</button></span><span class="v">${MBHS.esc(t.dojCurrent || '--')}</span></div>
             <div class="t-kv ${!t.basicPay ? 'kv-miss' : ''}"><span class="k">BASIC PAY</span><span class="v">${t.basicPay ? '₹' + MBHS.esc(t.basicPay) : '--'}</span></div>
             <div class="t-kv"><span class="k">HRA</span><span class="v">${MBHS.esc(t.hraPct || '10%')}</span></div>
@@ -1348,6 +1353,7 @@ service cloud.firestore {
         document.getElementById('m-empId').value = t.employeeId || '';
         document.getElementById('m-pran').value = t.pran || '';
         document.getElementById('m-dojs').value = MBHS.toISODate(t.dojService);
+        document.getElementById('m-dojExcl').value = MBHS.toISODate(t.dojExclusive);
         document.getElementById('m-dojc').value = MBHS.toISODate(t.dojCurrent);
         document.getElementById('m-mob').value = t.mobile || '';
         document.getElementById('m-basic').value = t.basicPay || '';
@@ -1376,7 +1382,7 @@ service cloud.firestore {
       } else {
         document.getElementById('modal-title').textContent = '➕ नया शिक्षक जोड़ें';
         document.getElementById('m-id').value = '';
-        ['m-name','m-desig','m-subj','m-tid','m-empId','m-pran','m-dojs','m-dojc','m-mob','m-basic','m-hra','m-rem','m-bankName','m-bankAccount','m-ifsc','m-pan','m-fatherName','m-address','m-dob','m-retirementDate'].forEach(i => document.getElementById(i).value = '');
+        ['m-name','m-desig','m-subj','m-tid','m-empId','m-pran','m-dojs','m-dojExcl','m-dojc','m-mob','m-basic','m-hra','m-rem','m-bankName','m-bankAccount','m-ifsc','m-pan','m-fatherName','m-address','m-dob','m-retirementDate'].forEach(i => document.getElementById(i).value = '');
         document.getElementById('m-target').value = 'BPSC';
         document.getElementById('m-class').value = '9-10';
         populateModalSubtype('BPSC', 'TRE-3');
@@ -1399,12 +1405,47 @@ service cloud.firestore {
       const txt = document.getElementById('modal-lock-notice-txt');
       const uBtn = document.getElementById('modal-quick-unlock-btn');
       const sBtn = document.getElementById('m-save-btn');
+      const modalEl = document.getElementById('teacher-modal');
+      const controls = modalEl.querySelectorAll('input, select, textarea, button');
+
+      const isFullyLocked = (ml === 'FULL') || Boolean(t && t.locked);
+      const isAbsOnly = (!isFullyLocked && ml === 'ABSENTY_ONLY');
+
+      // Strictly lock/unlock EVERY editable control & action button inside the modal!
+      controls.forEach(el => {
+        if (el.dataset && el.dataset.alwaysEnabled === '1') {
+          el.disabled = false;
+          return;
+        }
+        if (isFullyLocked) {
+          el.disabled = true;
+        } else if (isAbsOnly) {
+          const allowedInAbs = (el.id === 'm-abs' || el.id === 'm-rem' || el.id === 'm-save-btn');
+          el.disabled = !allowedInAbs;
+        } else {
+          el.disabled = false;
+        }
+      });
+
       if (ml === 'FULL') {
-        notice.classList.remove('hidden'); txt.textContent = '🔒 पूर्ण लॉक सक्रिय है।'; uBtn.style.display = 'none'; sBtn.disabled = true;
+        notice.classList.remove('hidden');
+        txt.textContent = '🔒 पूर्ण लॉक सक्रिय है — एडिट करने के लिए ऊपर से मास्टर लॉक खोलें।';
+        uBtn.style.display = 'none';
+        sBtn.disabled = true;
       } else if (t && t.locked) {
-        notice.classList.remove('hidden'); txt.textContent = '🔒 यह शिक्षक लॉक है — सेव करने से पहले अनलॉक करें।'; uBtn.style.display = 'inline-flex'; sBtn.disabled = true;
+        notice.classList.remove('hidden');
+        txt.textContent = '🔒 यह शिक्षक पूर्णतः लॉक है — एडिट करने के लिए पहले अनलॉक करें।';
+        uBtn.style.display = 'inline-flex';
+        uBtn.disabled = false;
+        sBtn.disabled = true;
+      } else if (isAbsOnly) {
+        notice.classList.remove('hidden');
+        txt.textContent = '🔐 मास्टर लॉक (केवल Absenty व Remarks एडिट होगा)।';
+        uBtn.style.display = 'none';
+        sBtn.disabled = false;
       } else {
-        notice.classList.add('hidden'); sBtn.disabled = false;
+        notice.classList.add('hidden');
+        sBtn.disabled = false;
       }
     }
 
@@ -1457,6 +1498,7 @@ service cloud.firestore {
         employeeId: document.getElementById('m-empId').value.trim(),
         pran: document.getElementById('m-pran').value.trim(),
         dojService: MBHS.fromISODate(document.getElementById('m-dojs').value),
+        dojExclusive: MBHS.fromISODate(document.getElementById('m-dojExcl').value),
         dojCurrent: MBHS.fromISODate(document.getElementById('m-dojc').value),
         mobile: document.getElementById('m-mob').value.trim(),
         basicPay: document.getElementById('m-basic').value.trim(),
@@ -1554,9 +1596,9 @@ service cloud.firestore {
     /* ===== CSV / JSON / EXCEL IMPORT ===== */
     function exportCSV() {
       const cfs = MBHS.state.settings.customFields || [];
-      const headers = ['SL', 'Status', 'Name', 'Class', 'TRE_EXC', 'ESKS_ID', 'Employee_ID', 'PRAN', 'DOJ_Service', 'DOJ_Current', 'Mobile', 'Basic', 'HRA_Pct', 'Absenty', 'Remarks', 'Designation', 'Subject', 'Bank', 'Account', 'IFSC', 'PAN', ...cfs.map(c => c.label)];
+      const headers = ['SL', 'Status', 'Name', 'Class', 'TRE_EXC', 'ESKS_ID', 'Employee_ID', 'PRAN', 'DOJ_Service', 'DOJ_Exclusive', 'DOJ_Current', 'Mobile', 'Basic', 'HRA_Pct', 'Absenty', 'Remarks', 'Designation', 'Subject', 'Bank', 'Account', 'IFSC', 'PAN', ...cfs.map(c => c.label)];
       const rows = MBHS.getMasterTeachers().map((t, i) => [
-        i + 1, t.pdfTarget, t.name, t.teacherClass, t.subType, t.teacherId, t.employeeId || '', t.pran, t.dojService, t.dojCurrent,
+        i + 1, t.pdfTarget, t.name, t.teacherClass, t.subType, t.teacherId, t.employeeId || '', t.pran, t.dojService, t.dojExclusive || '', t.dojCurrent,
         t.mobile, t.basicPay, t.hraPct || '10%', t.absenty, t.remarks, t.designation, t.subject,
         t.bankName, t.bankAccount, t.ifsc, t.pan, ...cfs.map(c => (t.custom && t.custom[c.key]) || '')
       ]);

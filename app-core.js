@@ -47,6 +47,7 @@
       employeeId: true,
       pran: true,
       dojService: true,
+      dojExclusive: true,
       dojCurrent: true,
       mobile: true,
       basicPay: true,
@@ -92,6 +93,7 @@
     orderBpsc: [],
     orderExc: [],
     customFields: [],
+    hraOrderPresets: [],
     staffConfig: JSON.parse(JSON.stringify(DEFAULT_STAFF_CONFIG))
   };
 
@@ -463,6 +465,7 @@
       if (inc('employeeId', false)) out.employeeId = t.employeeId || '';
       if (inc('pran', true)) out.pran = t.pran || '';
       if (inc('dojService', true)) out.dojService = t.dojService || '';
+      if (inc('dojExclusive', false)) out.dojExclusive = t.dojExclusive || '';
       if (inc('dojCurrent', true)) out.dojCurrent = t.dojCurrent || '';
       if (inc('mobile', true)) out.mobile = t.mobile || '';
       if (inc('basicPay', true)) out.basicPay = t.basicPay || '';
@@ -541,7 +544,7 @@
         teachers: (a.teachers || []).map(t => ({
           id: t.id, name: t.name, pdfTarget: t.pdfTarget, teacherClass: t.teacherClass,
           subType: t.subType, teacherId: t.teacherId, employeeId: t.employeeId || '', pran: t.pran,
-          dojService: t.dojService, dojCurrent: t.dojCurrent, mobile: t.mobile,
+          dojService: t.dojService, dojExclusive: t.dojExclusive || '', dojCurrent: t.dojCurrent, mobile: t.mobile,
           basicPay: t.basicPay, hraPct: t.hraPct || '10%', hra: t.hra || '',
           absenty: t.absenty || '', remarks: t.remarks || ''
         }))
