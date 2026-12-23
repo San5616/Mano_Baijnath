@@ -44,6 +44,7 @@
       teacherClass: true,
       subType: true,
       teacherId: true,
+      employeeId: true,
       pran: true,
       dojService: true,
       dojCurrent: true,
@@ -459,6 +460,7 @@
       if (inc('teacherClass', true)) out.teacherClass = t.teacherClass || '';
       if (inc('subType', true)) out.subType = t.subType || '';
       if (inc('teacherId', true)) out.teacherId = t.teacherId || '';
+      if (inc('employeeId', false)) out.employeeId = t.employeeId || '';
       if (inc('pran', true)) out.pran = t.pran || '';
       if (inc('dojService', true)) out.dojService = t.dojService || '';
       if (inc('dojCurrent', true)) out.dojCurrent = t.dojCurrent || '';
@@ -538,7 +540,7 @@
         settings: a.settings,
         teachers: (a.teachers || []).map(t => ({
           id: t.id, name: t.name, pdfTarget: t.pdfTarget, teacherClass: t.teacherClass,
-          subType: t.subType, teacherId: t.teacherId, pran: t.pran,
+          subType: t.subType, teacherId: t.teacherId, employeeId: t.employeeId || '', pran: t.pran,
           dojService: t.dojService, dojCurrent: t.dojCurrent, mobile: t.mobile,
           basicPay: t.basicPay, hraPct: t.hraPct || '10%', hra: t.hra || '',
           absenty: t.absenty || '', remarks: t.remarks || ''

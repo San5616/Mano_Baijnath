@@ -69,6 +69,7 @@
     col.d-class { width: 84px; }
     col.d-type  { width: 92px; }
     col.d-tid   { width: 158px; }
+    col.d-empid { width: 132px; }
     col.d-pran  { width: 148px; }
     col.d-dojs  { width: 154px; }
     col.d-dojc  { width: 204px; }
@@ -358,7 +359,8 @@
           <div class="perm-grid">
             <label class="perm-item"><input type="checkbox" id="vf-teacherClass" onchange="updateStaffConfigFromUI()" /> Class (9-10/11-12)</label>
             <label class="perm-item"><input type="checkbox" id="vf-subType" onchange="updateStaffConfigFromUI()" /> TRE / EXC टाइप</label>
-            <label class="perm-item"><input type="checkbox" id="vf-teacherId" onchange="updateStaffConfigFromUI()" /> Teacher ID</label>
+            <label class="perm-item"><input type="checkbox" id="vf-teacherId" onchange="updateStaffConfigFromUI()" /> ESKS / Teacher ID</label>
+            <label class="perm-item"><input type="checkbox" id="vf-employeeId" onchange="updateStaffConfigFromUI()" /> Employee ID</label>
             <label class="perm-item"><input type="checkbox" id="vf-pran" onchange="updateStaffConfigFromUI()" /> PRAN No</label>
             <label class="perm-item"><input type="checkbox" id="vf-dojService" onchange="updateStaffConfigFromUI()" /> DOJ in Service</label>
             <label class="perm-item"><input type="checkbox" id="vf-dojCurrent" onchange="updateStaffConfigFromUI()" /> DOJ Current School</label>
@@ -439,7 +441,7 @@
         </div>
 
         <div class="toolbar">
-          <input type="text" id="search-input" class="search-box" placeholder="🔍 नाम, Teacher ID, PRAN, Mobile, Subject खोजें..." oninput="renderDirectory()" />
+          <input type="text" id="search-input" class="search-box" placeholder="🔍 नाम, ESKS ID, Employee ID, PRAN, Mobile, Subject खोजें..." oninput="renderDirectory()" />
           <div class="filter-pills">
             <button class="pill active" data-filter="ACTIVE" onclick="setFilter('ACTIVE')">सक्रिय</button>
             <button class="pill" data-filter="BPSC" onclick="setFilter('BPSC')">BPSC</button>
@@ -464,7 +466,7 @@
           <table class="dir-table">
             <colgroup>
               <col class="d-sl" /><col class="d-name" /><col class="d-class" /><col class="d-type" />
-              <col class="d-tid" /><col class="d-pran" /><col class="d-dojs" /><col class="d-dojc" />
+              <col class="d-tid" /><col class="d-empid" /><col class="d-pran" /><col class="d-dojs" /><col class="d-dojc" />
               <col class="d-mob" /><col class="d-basic" /><col class="d-hra" /><col class="d-abs" />
               <col class="d-route" /><col class="d-lock" /><col class="d-edit" />
             </colgroup>
@@ -472,7 +474,7 @@
               <tr>
                 <th class="col-sticky-1" style="text-align:center;">#</th>
                 <th class="col-sticky-2">शिक्षक का नाम / विषय</th>
-                <th>CLASS</th><th>TRE/EXC</th><th>TEACHER ID</th><th>PRAN NO</th>
+                <th>CLASS</th><th>TRE/EXC</th><th>ESKS ID</th><th>EMPLOYEE ID</th><th>PRAN NO</th>
                 <th>DOJ Service (📅)</th><th>DOJ Current (📅 / =Svc)</th>
                 <th>Mobile No</th><th>Basic</th><th>HRA %</th><th>Absenty</th>
                 <th>किस PDF में?</th><th style="text-align:center;">लॉक</th><th style="text-align:center;">प्रोफ़ाइल / डॉक</th>
@@ -547,7 +549,8 @@
         <div class="field"><label>TRE / EXC</label><select id="m-subtype"></select></div>
         <div class="field"><label>Designation (पदनाम)</label><input type="text" id="m-desig" placeholder="PGT / TGT" /></div>
         <div class="field"><label>Subject (विषय)</label><input type="text" id="m-subj" /></div>
-        <div class="field"><label>TEACHER ID (e-Shikshakosh)</label><input type="text" inputmode="numeric" id="m-tid" /></div>
+        <div class="field"><label>ESKS ID (e-Shikshakosh)</label><input type="text" inputmode="numeric" id="m-tid" /></div>
+        <div class="field"><label>EMPLOYEE ID (HRMS — PDF से ऑटो-सिंक)</label><input type="text" id="m-empId" placeholder="जैसे: 40123456" /></div>
         <div class="field"><label>PRAN NO (12 अंक)</label><input type="text" inputmode="numeric" id="m-pran" /></div>
         <div class="field"><label>DOJ in Service</label><input type="date" id="m-dojs" /></div>
         <div class="field">
@@ -716,7 +719,7 @@ service cloud.firestore {
     }
 
     const PERM_KEYS = ['viewAbsenty', 'allowStaffEditAbsenty', 'allowStaffDraftSave', 'viewDirectory', 'viewPrintBuilder', 'viewArrear', 'viewArchive'];
-    const VF_KEYS = ['teacherClass', 'subType', 'teacherId', 'pran', 'dojService', 'dojCurrent', 'mobile', 'basicPay', 'hraPct', 'hra', 'designation', 'subject', 'bankDetails', 'pan', 'personalInfo', 'photo', 'documents', 'customFields'];
+    const VF_KEYS = ['teacherClass', 'subType', 'teacherId', 'employeeId', 'pran', 'dojService', 'dojCurrent', 'mobile', 'basicPay', 'hraPct', 'hra', 'designation', 'subject', 'bankDetails', 'pan', 'personalInfo', 'photo', 'documents', 'customFields'];
 
     function syncStaffConfigToUI() {
       const sc = MBHS.state.settings.staffConfig || MBHS.DEFAULT_STAFF_CONFIG;
@@ -949,7 +952,7 @@ service cloud.firestore {
         if (filterMode === 'TRANSFERRED' && t.pdfTarget !== 'TRANSFERRED') return false;
         if (filterMode === 'INCOMPLETE' && !MBHS.isIncomplete(t)) return false;
         if (q) {
-          const hay = `${t.name} ${t.teacherId || ''} ${t.pran || ''} ${t.mobile || ''} ${t.subject || ''} ${t.designation || ''}`.toLowerCase();
+          const hay = `${t.name} ${t.teacherId || ''} ${t.employeeId || ''} ${t.pran || ''} ${t.mobile || ''} ${t.subject || ''} ${t.designation || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -962,7 +965,7 @@ service cloud.firestore {
     function renderTable(list) {
       const tbody = document.getElementById('dir-tbody');
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="15" style="text-align:center; padding:24px; color:var(--muted);">कोई शिक्षक नहीं मिला।</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="16" style="text-align:center; padding:24px; color:var(--muted);">कोई शिक्षक नहीं मिला।</td></tr>`;
         return;
       }
       tbody.innerHTML = list.map((t, idx) => {
@@ -997,6 +1000,7 @@ service cloud.firestore {
           </td>
           <td><select ${lk('subType')} class="inline-select" onchange="patchField('${t.id}','subType',this.value)">${getSubtypeOptions(effTarget, t.subType)}</select></td>
           <td><input ${lk('teacherId')} type="text" inputmode="numeric" class="inline-input ${!t.teacherId && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${MBHS.esc(t.teacherId || '')}" onchange="patchField('${t.id}','teacherId',this.value)" /></td>
+          <td><input ${lk('employeeId')} type="text" class="inline-input" placeholder="HRMS Emp ID" value="${MBHS.esc(t.employeeId || '')}" onchange="patchField('${t.id}','employeeId',this.value)" /></td>
           <td><input ${lk('pran')} type="text" inputmode="numeric" class="inline-input ${!t.pran && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${MBHS.esc(t.pran || '')}" onchange="patchField('${t.id}','pran',this.value)" /></td>
           <td><input ${lk('dojService')} type="date" class="inline-date ${!t.dojService && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${MBHS.esc(MBHS.toISODate(t.dojService))}" onchange="patchDateField('${t.id}','dojService',this.value)" /></td>
           <td>
@@ -1059,7 +1063,8 @@ service cloud.firestore {
           </div>
           <div class="t-card-meta">
             <div class="t-kv ${!t.teacherClass ? 'kv-miss' : ''}"><span class="k">CLASS / TYPE</span><span class="v">${MBHS.esc(t.teacherClass || '--')} • ${MBHS.esc(t.subType || '--')}</span></div>
-            <div class="t-kv ${!t.teacherId ? 'kv-miss' : ''}"><span class="k">TEACHER ID</span><span class="v">${MBHS.esc(t.teacherId || '--')}</span></div>
+            <div class="t-kv ${!t.teacherId ? 'kv-miss' : ''}"><span class="k">ESKS ID</span><span class="v">${MBHS.esc(t.teacherId || '--')}</span></div>
+            <div class="t-kv"><span class="k">EMPLOYEE ID</span><span class="v">${MBHS.esc(t.employeeId || '--')}</span></div>
             <div class="t-kv ${!t.pran ? 'kv-miss' : ''}"><span class="k">PRAN NO</span><span class="v">${MBHS.esc(t.pran || '--')}</span></div>
             <div class="t-kv"><span class="k">MOBILE</span><span class="v">${MBHS.esc(t.mobile || '--')}</span></div>
             <div class="t-kv ${!t.dojService ? 'kv-miss' : ''}"><span class="k">DOJ SERVICE</span><span class="v">${MBHS.esc(t.dojService || '--')}</span></div>
@@ -1340,6 +1345,7 @@ service cloud.firestore {
         document.getElementById('m-desig').value = t.designation || '';
         document.getElementById('m-subj').value = t.subject || '';
         document.getElementById('m-tid').value = t.teacherId || '';
+        document.getElementById('m-empId').value = t.employeeId || '';
         document.getElementById('m-pran').value = t.pran || '';
         document.getElementById('m-dojs').value = MBHS.toISODate(t.dojService);
         document.getElementById('m-dojc').value = MBHS.toISODate(t.dojCurrent);
@@ -1370,7 +1376,7 @@ service cloud.firestore {
       } else {
         document.getElementById('modal-title').textContent = '➕ नया शिक्षक जोड़ें';
         document.getElementById('m-id').value = '';
-        ['m-name','m-desig','m-subj','m-tid','m-pran','m-dojs','m-dojc','m-mob','m-basic','m-hra','m-rem','m-bankName','m-bankAccount','m-ifsc','m-pan','m-fatherName','m-address','m-dob','m-retirementDate'].forEach(i => document.getElementById(i).value = '');
+        ['m-name','m-desig','m-subj','m-tid','m-empId','m-pran','m-dojs','m-dojc','m-mob','m-basic','m-hra','m-rem','m-bankName','m-bankAccount','m-ifsc','m-pan','m-fatherName','m-address','m-dob','m-retirementDate'].forEach(i => document.getElementById(i).value = '');
         document.getElementById('m-target').value = 'BPSC';
         document.getElementById('m-class').value = '9-10';
         populateModalSubtype('BPSC', 'TRE-3');
@@ -1448,6 +1454,7 @@ service cloud.firestore {
         designation: document.getElementById('m-desig').value.trim(),
         subject: document.getElementById('m-subj').value.trim(),
         teacherId: document.getElementById('m-tid').value.trim(),
+        employeeId: document.getElementById('m-empId').value.trim(),
         pran: document.getElementById('m-pran').value.trim(),
         dojService: MBHS.fromISODate(document.getElementById('m-dojs').value),
         dojCurrent: MBHS.fromISODate(document.getElementById('m-dojc').value),
@@ -1547,9 +1554,9 @@ service cloud.firestore {
     /* ===== CSV / JSON / EXCEL IMPORT ===== */
     function exportCSV() {
       const cfs = MBHS.state.settings.customFields || [];
-      const headers = ['SL', 'Status', 'Name', 'Class', 'TRE_EXC', 'Teacher_ID', 'PRAN', 'DOJ_Service', 'DOJ_Current', 'Mobile', 'Basic', 'HRA_Pct', 'Absenty', 'Remarks', 'Designation', 'Subject', 'Bank', 'Account', 'IFSC', 'PAN', ...cfs.map(c => c.label)];
+      const headers = ['SL', 'Status', 'Name', 'Class', 'TRE_EXC', 'ESKS_ID', 'Employee_ID', 'PRAN', 'DOJ_Service', 'DOJ_Current', 'Mobile', 'Basic', 'HRA_Pct', 'Absenty', 'Remarks', 'Designation', 'Subject', 'Bank', 'Account', 'IFSC', 'PAN', ...cfs.map(c => c.label)];
       const rows = MBHS.getMasterTeachers().map((t, i) => [
-        i + 1, t.pdfTarget, t.name, t.teacherClass, t.subType, t.teacherId, t.pran, t.dojService, t.dojCurrent,
+        i + 1, t.pdfTarget, t.name, t.teacherClass, t.subType, t.teacherId, t.employeeId || '', t.pran, t.dojService, t.dojCurrent,
         t.mobile, t.basicPay, t.hraPct || '10%', t.absenty, t.remarks, t.designation, t.subject,
         t.bankName, t.bankAccount, t.ifsc, t.pan, ...cfs.map(c => (t.custom && t.custom[c.key]) || '')
       ]);

@@ -199,7 +199,8 @@
       const base = [
         { key: 'sl', label: 'SL', checked: true, locked: false },
         { key: 'name', label: 'TEACHER NAME', checked: true, align: 'left' },
-        allow('teacherId') ? { key: 'teacherId', label: 'TEACHER ID', checked: true } : null,
+        allow('teacherId') ? { key: 'teacherId', label: 'ESKS ID', checked: true } : null,
+        allow('employeeId') ? { key: 'employeeId', label: 'EMPLOYEE ID', checked: false } : null,
         allow('teacherClass') ? { key: 'teacherClass', label: 'CLASS', checked: true } : null,
         allow('subType') ? { key: 'subType', label: 'TRE / EXC', checked: true } : null,
         allow('designation') ? { key: 'designation', label: 'DESIGNATION', checked: false, align: 'left' } : null,

@@ -277,7 +277,7 @@
         if (staffFilter === 'ACTIVE' && t.pdfTarget === 'TRANSFERRED') return false;
         if (staffFilter === 'BPSC' && t.pdfTarget !== 'BPSC') return false;
         if (staffFilter === 'EXC' && t.pdfTarget !== 'EXC') return false;
-        if (q && !`${t.name} ${t.teacherId || ''} ${t.pran || ''} ${t.mobile || ''}`.toLowerCase().includes(q)) return false;
+        if (q && !`${t.name} ${t.teacherId || ''} ${t.employeeId || ''} ${t.pran || ''} ${t.mobile || ''}`.toLowerCase().includes(q)) return false;
         return true;
       });
 
@@ -288,7 +288,8 @@
       if (vf.subType) cols.push({ k: 'subType', lbl: 'TRE/EXC' });
       if (vf.designation) cols.push({ k: 'designation', lbl: 'पदनाम' });
       if (vf.subject) cols.push({ k: 'subject', lbl: 'विषय' });
-      if (vf.teacherId) cols.push({ k: 'teacherId', lbl: 'Teacher ID' });
+      if (vf.teacherId) cols.push({ k: 'teacherId', lbl: 'ESKS ID' });
+      if (vf.employeeId) cols.push({ k: 'employeeId', lbl: 'Employee ID' });
       if (vf.pran) cols.push({ k: 'pran', lbl: 'PRAN' });
       if (vf.dojService) cols.push({ k: 'dojService', lbl: 'DOJ Service' });
       if (vf.dojCurrent) cols.push({ k: 'dojCurrent', lbl: 'DOJ Current' });

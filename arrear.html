@@ -1123,6 +1123,7 @@
     let activeFormat = 'vihit_da';
     let selectedTeacherId = '';
     let parsedBankMeta = null;
+    let parsedEmpId = '';
     let uploadedPdfs = [];
     let rows = [];
     let priorArrears = []; // { id, type, label, net, gross, bt, deduct, showInPrint, details: [{key,label,amt}] }
@@ -1164,9 +1165,14 @@
       return MBHS.state.teachers.find(t => t.id === selectedTeacherId) || {};
     }
 
+    function getEffectiveEmpId(t) {
+      return String((t && t.employeeId) || parsedEmpId || '').trim();
+    }
+
     function onTeacherSelect(tid) {
       selectedTeacherId = tid;
       parsedBankMeta = null;
+      parsedEmpId = '';
       uploadedPdfs = [];
       manualFilenameEdited = false;
       document.getElementById('btn-sync-bank-profile').classList.add('hidden');
@@ -1988,6 +1994,8 @@
           const pages = await extractPdfPageItems(file);
           const allJoined = pages.map(p => p.text).join('\n===PAGE===\n');
 
+          const empM = allJoined.match(/(?:Employee\s*(?:ID|Code|No\.?)|Emp\.?\s*(?:ID|Code))\s*[:\-]\s*([A-Z0-9\-]{4,20})/i);
+          if (empM) bankMeta.employeeId = empM[1].trim();
           const panM = allJoined.match(/PAN(?:\s*No)?\s*[:\-]\s*([A-Z]{5}\d{4}[A-Z])/i);
           if (panM) bankMeta.pan = panM[1].toUpperCase();
           const bankM = allJoined.match(/Bank\s*Name\s*[:\-]\s*([A-Z0-9\s.&]+?)(?:\n|Bank\s*A\/C|IFSC|$)/i);
@@ -2340,7 +2348,20 @@
         }
         renderPriorArrearsPanel();
 
-        if (Object.keys(bankMeta).length > 0 && MBHS.role === 'admin') {
+        let empAutoSynced = false;
+        if (bankMeta.employeeId) {
+          parsedEmpId = bankMeta.employeeId;
+          if (MBHS.role === 'admin') {
+            const curT = MBHS.state.teachers.find(x => x.id === selectedTeacherId);
+            if (curT && curT.employeeId !== bankMeta.employeeId) {
+              curT.employeeId = bankMeta.employeeId;
+              MBHS.saveAdminState(true);
+              empAutoSynced = true;
+            }
+          }
+        }
+        const hasExtraBankFields = Boolean(bankMeta.bankName || bankMeta.bankAccount || bankMeta.ifsc || bankMeta.pan || bankMeta.retirementDate);
+        if (hasExtraBankFields && MBHS.role === 'admin') {
           parsedBankMeta = bankMeta;
           document.getElementById('btn-sync-bank-profile').classList.remove('hidden');
         }
@@ -2348,9 +2369,13 @@
         const arrearSummaryTxt = detectedList.length
           ? ' • ऑटो-डिटेक्टेड प्राप्त एरियर: ' + detectedList.map(d => `<strong>${MBHS.esc(d.type)}: Gross ₹${d.gross || d.net}</strong> (Net ₹${d.net})`).join(' | ')
           : '';
+        const empTxt = bankMeta.employeeId
+          ? ` • Employee ID: <strong>${MBHS.esc(bankMeta.employeeId)}</strong>${empAutoSynced ? ' (ऑटो-सिंक ✅)' : ''}`
+          : '';
         const sumBar = document.getElementById('parse-summary-bar');
         sumBar.classList.remove('hidden');
         sumBar.innerHTML = `✅ सटीक X-Y पार्सिंग पूर्ण: <strong>${rows.length} महीने</strong> (${rows.length ? rows[0].label + ' → ' + rows[rows.length - 1].label : ''})`
+          + empTxt
           + arrearSummaryTxt
           + (bankMeta.bankAccount ? ` • बैंक: ${bankMeta.bankName || ''} (${bankMeta.bankAccount} / ${bankMeta.ifsc || ''})` : '');
 
@@ -2381,6 +2406,7 @@
       if (parsedBankMeta.bankName) t.bankName = parsedBankMeta.bankName;
       if (parsedBankMeta.bankAccount) t.bankAccount = parsedBankMeta.bankAccount;
       if (parsedBankMeta.ifsc) t.ifsc = parsedBankMeta.ifsc;
+      if (parsedBankMeta.employeeId) t.employeeId = parsedBankMeta.employeeId;
       if (parsedBankMeta.pan) t.pan = parsedBankMeta.pan;
       if (parsedBankMeta.retirementDate) t.retirementDate = parsedBankMeta.retirementDate;
       MBHS.saveAdminState(true);
@@ -2882,7 +2908,8 @@
         <div class="z-title style-zone" data-zone="title" onclick="selectStyleZone('title', event)" style="text-decoration:underline;">विहित प्रपत्र (${MBHS.esc(subTitle)})</div>
         <div class="z-meta-block style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)">
           1. कर्मचारी का नाम / पदनाम :- <u>${MBHS.esc(t.name || '')} (${MBHS.esc(t.designation || t.teacherClass || '')})</u><br />
-          2. प्राण न० :- <u>${MBHS.esc(t.pran || '')}</u> &nbsp;&nbsp;&nbsp; 3. Teacher ID :- <u>${MBHS.esc(t.teacherId || '')}</u> &nbsp;&nbsp;&nbsp; 4. विद्यालय :- <u>${MBHS.esc(s.schoolName || '')}</u>
+          2. प्राण न० :- <u>${MBHS.esc(t.pran || '')}</u> &nbsp;&nbsp;&nbsp; 3. ESKS ID :- <u>${MBHS.esc(t.teacherId || '')}</u> &nbsp;&nbsp;&nbsp; 4. Employee ID :- <u>${MBHS.esc(getEffectiveEmpId(t))}</u><br />
+          5. विद्यालय :- <u>${MBHS.esc(s.schoolName || '')}</u>
         </div>
       `;
 
@@ -3195,7 +3222,8 @@
           </div>
           <div class="z-meta-bar style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)">
             <span>नाम: ${MBHS.esc(t.name || '')} (${MBHS.esc(t.teacherClass || '')})</span>
-            <span>Teacher ID: ${MBHS.esc(t.teacherId || '')}</span>
+            <span>ESKS ID: ${MBHS.esc(t.teacherId || '')}</span>
+            <span>Employee ID: ${MBHS.esc(getEffectiveEmpId(t))}</span>
             <span>PRAN: ${MBHS.esc(t.pran || '')}</span>
           </div>
           <table class="arr-print-tbl">
@@ -3233,8 +3261,10 @@
             </tbody>
           </table>
           <div class="z-summary style-zone" data-zone="summary" onclick="selectStyleZone('summary', event)">
-            <div>कुल सकल अन्तर: ₹${tot.dBasic + tot.dDa + tot.dHra}${c.deductNps ? ` &nbsp;|&nbsp; NPS कटौती (-): ₹${tot.dNps}` : ''}</div>
-            ${pa.displayItems.length ? pa.displayItems.map(item => `<div>${MBHS.esc(item.label)}${item.deduct ? ' (-)' : ' (सूचनार्थ)'}: ₹${item.net}</div>`).join('') : ''}
+            <div style="display:flex; flex-wrap:wrap; align-items:baseline; column-gap:22px; row-gap:2px;">
+              <span>कुल सकल अन्तर: ₹${tot.dBasic + tot.dDa + tot.dHra}${c.deductNps ? ` &nbsp;|&nbsp; NPS कटौती (-): ₹${tot.dNps}` : ''}</span>
+              ${pa.displayItems.length ? pa.displayItems.map(item => `<span>${MBHS.esc(item.label)}${item.deduct ? ' (-)' : ' (सूचनार्थ)'}: ₹${item.net}</span>`).join('') : ''}
+            </div>
             <div><u>शुद्ध देय (Net Arrear): ₹${tot.netArrear}</u> &nbsp;(Rupees ${MBHS.esc(MBHS.numberToWords(tot.netArrear))})</div>
           </div>
           ${buildSignatureRowHtml(c, s)}
@@ -3278,7 +3308,7 @@
             <table class="meta-29">
               <tr><td colspan="2" class="style-zone" data-zone="title" onclick="selectStyleZone('title', event)" style="text-align:center; font-size:calc(var(--pdf-header-size) - 1pt); font-weight:var(--z-title-w);">${MBHS.esc(sheetTitle)}${chunks.length > 1 ? ` (Page ${pIdx + 1}/${chunks.length})` : ''}</td></tr>
               <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)"><td>NAME: ${MBHS.esc(t.name || '')}</td><td>PRAN NO: ${MBHS.esc(t.pran || '')}</td></tr>
-              <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)"><td>ESHIKSHAKOSH ID: ${MBHS.esc(t.teacherId || '')}</td><td>ACCOUNT NO: ${MBHS.esc(t.bankAccount || '')}</td></tr>
+              <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)"><td>EMPLOYEE ID: ${MBHS.esc(getEffectiveEmpId(t))}</td><td>ACCOUNT NO: ${MBHS.esc(t.bankAccount || '')}</td></tr>
               <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)"><td>SCHOOL NAME: ${MBHS.esc(s.schoolName || '')}</td><td>IFSC: ${MBHS.esc(t.ifsc || '')}</td></tr>
               <tr class="style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)"><td>DOJ SERVICE: ${MBHS.esc(t.dojService || '')} &nbsp;|&nbsp; DOJ SCHOOL: ${MBHS.esc(t.dojCurrent || '')}</td><td>PAN NO: ${MBHS.esc(t.pan || '')}</td></tr>
             </table>
