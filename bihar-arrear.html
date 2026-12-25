@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>बिहार शिक्षक एरियर एवं शपथ पत्र पोर्टल (निःशुल्क ऑटो-कैलकुलेटर)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app-style.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
+  <script src="app-core.js"></script>
+  <script src="arrear-engine.js"></script>
+  <style id="b-page-style">
+    @page { size: A4 landscape; margin: 0.6cm 0.6cm 0.6cm 1.2cm; }
+  </style>
+  <style>
+    :root {
+      --pdf-right-cm: 0.6cm; --pdf-bottom-cm: 0.6cm; --pdf-meta-size: 9.2pt; --pdf-meta-pad: 14px;
+      --pdf-th-size: 8.5pt; --pdf-sum-size: 8.8pt; --pdf-sig-size: 8.8pt; --pdf-sig-gap: 32px;
+      --pct-gap-px: 6px; --z-title-w: 800; --z-meta-w: 700; --z-sum-w: 700; --z-sig-w: 700;
+    }
+    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm) !important; width: 297mm; min-height: 210mm; }
+    .pdf-sheet.portrait { width: 210mm; min-height: 297mm; }
+    .right-guide { position: absolute; top: 0; bottom: 0; right: 0; width: var(--pdf-right-cm); border-left: 1px dashed #8b5cf6; pointer-events: none; }
+    .bottom-guide { position: absolute; bottom: 0; left: 0; right: 0; height: var(--pdf-bottom-cm); border-top: 1px dashed #f59e0b; pointer-events: none; }
+    body.pdf-capturing .no-print, body.pdf-capturing .binding-guide, body.pdf-capturing .top-guide, body.pdf-capturing .right-guide, body.pdf-capturing .bottom-guide, body.pdf-capturing .page-tag { display: none !important; }
+    body.pdf-capturing table.arr-print-tbl th, body.pdf-capturing table.arr-print-tbl tr.tot-row td, body.pdf-capturing table.full29-tbl th, body.pdf-capturing table.full29-tbl tr.tot29-row td, body.pdf-capturing table.full29-tbl tr.net29-row td { background: #fff !important; }
+
+    .hero-gate { min-height: 100vh; background: linear-gradient(145deg, #0f172a 0%, #1e3a8a 52%, #065f46 100%); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .gate-card { background: #fff; width: 100%; max-width: 520px; border-radius: 18px; padding: 24px 20px; box-shadow: 0 24px 54px rgba(0,0,0,0.42); }
+    .gate-hdr { text-align: center; margin-bottom: 14px; }
+    .gate-hdr h1 { margin: 6px 0 4px; font-size: 1.2rem; color: #0f172a; }
+    .gate-hdr p { margin: 0; font-size: 0.81rem; color: #475569; }
+    .privacy-pill { background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; border-radius: 9px; padding: 7px 10px; font-size: 0.74rem; font-weight: 600; margin-top: 12px; line-height: 1.45; }
+
+    .fmt-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .fmt-btn { padding: 7px 10px; border-radius: 8px; border: 1.5px solid var(--border); background: #fff; font-weight: 700; font-size: 0.77rem; cursor: pointer; color: var(--muted); font-family: inherit; }
+    .fmt-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .upload-drop { border: 2px dashed #93c5fd; background: #eff6ff; border-radius: 11px; padding: 11px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .pa-box { background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+    .pa-hdr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 7px; font-size: 0.8rem; font-weight: 800; color: #92400e; }
+    .pa-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #fff; border: 1px solid #fde68a; border-radius: 8px; padding: 6px 8px; margin-bottom: 5px; font-size: 0.77rem; }
+    .pa-row input[type="text"] { flex: 1 1 200px; min-width: 140px; }
+    .pa-row input[type="number"] { width: 90px; text-align: right; font-weight: 700; }
+    .pa-chk { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+
+    .range-filter-bar { background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 100%); border: 1.5px solid #c4b5fd; border-radius: 11px; padding: 9px 12px; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 0.78rem; }
+    .range-pill { padding: 4px 9px; border-radius: 999px; border: 1px solid #c4b5fd; background: #fff; color: #4c1d95; font-size: 0.72rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+    tr.row-out-range { opacity: 0.44; background: #f8fafc; }
+
+    table.ed-tbl { width: 100%; min-width: 1320px; font-size: 0.77rem; }
+    table.ed-tbl th { background: #f8fafc; padding: 6px 4px; border: 1px solid #cbd5e1; font-size: 0.7rem; text-align: center; white-space: nowrap; }
+    table.ed-tbl td { padding: 4px 3px; border: 1px solid #e2e8f0; text-align: center; vertical-align: middle; background: #fff; }
+    table.ed-tbl input[type="number"], table.ed-tbl input[type="text"] { width: 62px; padding: 4px 3px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 0.76rem; text-align: right; font-family: inherit; }
+    table.ed-tbl input.gis-in { width: 42px; text-align: center; }
+    table.ed-tbl input.pct-in { width: 44px; text-align: center; }
+    table.ed-tbl input.mon-in { width: 72px; text-align: center; font-weight: 700; }
+    .audit-chip { display: inline-block; font-size: 0.66rem; font-weight: 700; padding: 1px 4px; border-radius: 4px; margin-top: 2px; }
+    .audit-ok { background: #d1fae5; color: #065f46; }
+    .audit-low { background: #fee2e2; color: #b91c1c; }
+
+    .share-bar { background: linear-gradient(135deg, #eff6ff 0%, #ecfdf5 100%); border: 1.5px solid #93c5fd; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .fname-input { flex: 1 1 200px; min-width: 160px; padding: 6px 9px; border: 1px solid #93c5fd; border-radius: 7px; font-size: 0.8rem; font-weight: 700; font-family: inherit; background: #fff; }
+    .btn-wa { background: #16a34a; color: #fff; border-color: #15803d; }
+
+    /* Print sheet shared styles */
+    table.arr-print-tbl, table.hra-ord-tbl, table.vihit-pdf-tbl { width: 100%; border-collapse: collapse; border: 1.4px solid #000; color: #000; font-variant-numeric: tabular-nums; }
+    table.arr-print-tbl th, table.hra-ord-tbl th, table.vihit-pdf-tbl th { border: 1px solid #000; padding: 4px; text-align: center; font-size: var(--pdf-th-size); background: #f8fafc; font-weight: 700; }
+    table.arr-print-tbl td, table.hra-ord-tbl td, table.vihit-pdf-tbl td { border: 1px solid #000; padding: 2px 4px; text-align: center; font-size: var(--pdf-font-size); height: var(--pdf-row-height); }
+    table.arr-print-tbl tr.tot-row td, table.hra-ord-tbl tr.tot-hra-row td, table.vihit-pdf-tbl tr.tot-pdf-row td { font-weight: 800; background: #f8fafc; }
+    .amt-pct-wrap { display: inline-flex; align-items: center; justify-content: center; gap: var(--pct-gap-px); white-space: nowrap; }
+    .amt-pct-wrap .pct-tag { font-size: 0.78em; color: #1d4ed8; font-weight: 600; }
+    .z-title { text-align: center; font-weight: var(--z-title-w); font-size: var(--pdf-header-size); margin: 0 0 6px; color: #000; }
+    .z-meta-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 18px; padding: 3px var(--pdf-meta-pad); margin-bottom: 6px; font-size: var(--pdf-meta-size); font-weight: var(--z-meta-w); }
+    .z-meta-block { padding: 2px var(--pdf-meta-pad); margin-bottom: 8px; font-size: var(--pdf-meta-size); font-weight: var(--z-meta-w); line-height: 1.55; }
+    .z-summary { margin-top: 8px; font-size: var(--pdf-sum-size); font-weight: var(--z-sum-w); line-height: 1.45; }
+    .z-sig-row { margin-top: var(--pdf-sig-gap); display: flex; justify-content: space-between; align-items: flex-end; padding: 0 18px; font-size: var(--pdf-sig-size); font-weight: var(--z-sig-w); }
+    .z-sig-row .sig-right { margin-left: auto; }
+    .hra-ord-hdr { padding: 2px var(--pdf-meta-pad); margin-bottom: 10px; font-size: var(--pdf-meta-size); font-weight: var(--z-meta-w); line-height: 1.7; }
+    .hra-ord-row1 { display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 6px 42px; }
+    .hra-ord-row1 .hra-ord-name { min-width: 38%; }
+    .meta-29 { width: 100%; border-collapse: collapse; border: 1.3px solid #000; border-bottom: none; font-size: calc(var(--pdf-meta-size) - 0.8pt); font-weight: var(--z-meta-w); }
+    .meta-29 td { border: 0.8px solid #000; padding: 3px 6px; text-align: left; }
+    .meta-29-split { display: flex; width: 100%; }
+    .meta-29-split > span { flex: 1; padding: 3px 6px; }
+    .meta-29-split > span + span { border-left: 0.8px solid #000; }
+    table.full29-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.3px solid #000; color: #000; font-variant-numeric: tabular-nums; }
+    table.full29-tbl th { border: 0.8px solid #000; padding: 2px 1px; text-align: center; font-size: calc(var(--pdf-th-size) - 1.8pt); font-weight: 700; background: #f8fafc; line-height: 1.08; }
+    table.full29-tbl td { border: 0.8px solid #000; padding: 1.5px; text-align: center; height: var(--pdf-row-height); font-size: calc(var(--pdf-font-size) - 1.9pt); white-space: nowrap; overflow: hidden; letter-spacing: -0.25px; }
+    table.full29-tbl tr.tot29-row td, table.full29-tbl tr.net29-row td { font-weight: 800; background: #f1f5f9; }
+    table.full29-tbl tr.sum29-row td { font-weight: 700; font-size: calc(var(--pdf-font-size) - 1.4pt); padding: 2.5px 4px; }
+    .affidavit-box { font-family: 'Noto Sans Devanagari', Georgia, serif; color: #000; font-size: calc(var(--pdf-font-size) + 1.8pt); line-height: 1.9; padding: 0 6mm; }
+    .affidavit-box h2 { text-align: center; margin: 4px 0 12px; font-size: calc(var(--pdf-header-size) + 1.5pt); text-decoration: underline; }
+    .aff-fill { display: inline-block; border-bottom: 1.2px dotted #000; padding: 0 8px; font-weight: 700; min-width: 60px; text-align: center; }
+    .aio-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 6px; background: #f8fafc; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    #aio-stage { position: fixed; left: -12000px; top: 0; pointer-events: none; }
+
+    @media print { .right-guide, .bottom-guide, .share-bar { display: none !important; } }
+  </style>
+</head>
+<body>
+
+  <!-- LANDING / RECOVERY GATE -->
+  <div class="hero-gate" id="pub-gate">
+    <div class="gate-card">
+      <div class="gate-hdr">
+        <div class="pin-icon" style="margin-bottom:8px;">🌐</div>
+        <h1>बिहार शिक्षक एरियर एवं शपथ पत्र पोर्टल</h1>
+        <p>बिहार के किसी भी विद्यालय के शिक्षकों हेतु निःशुल्क DA, HRA, Increment एरियर टूल</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab-btn active" id="gtab-new" onclick="switchGateTab('new')">🆕 नया एरियर बनाएँ</button>
+        <button type="button" class="auth-tab-btn" id="gtab-rec" onclick="switchGateTab('rec')">🔄 पुराना डेटा खोलें</button>
+        <button type="button" class="auth-tab-btn" id="gtab-fgt" onclick="switchGateTab('fgt')">🔑 PIN भूल गए?</button>
+      </div>
+
+      <!-- TAB A: NEW ARREAR (ZERO-TYPING PDF START!) -->
+      <div id="gpane-new">
+        <div style="background:#eff6ff; border:2px dashed #60a5fa; border-radius:11px; padding:14px; text-align:center; margin-bottom:12px;">
+          <strong style="font-size:0.88rem; color:#1e3a8a; display:block; margin-bottom:5px;">📄 अपनी HRMS Yearly / Monthly Pay Slip PDF चुनें</strong>
+          <p style="font-size:0.76rem; color:#475569; margin:0 0 10px;">PDF अपलोड होते ही आपका नाम, Employee ID, PRAN, PAN, बैंक खाता, IFSC और सभी महीनों का वेतन अपने आप भर जाएगा।</p>
+          <button type="button" class="btn btn-primary" id="btn-gate-pdf" onclick="document.getElementById('gate-pdf-input').click()">📤 Pay Slip PDF से तुरंत शुरू करें</button>
+          <input type="file" id="gate-pdf-input" accept=".pdf" multiple class="hidden" onchange="startFromGatePdf(event)" />
+        </div>
+        <div style="text-align:center;">
+          <button type="button" class="btn btn-light btn-sm" onclick="startBlankWorkspace()">✏️ बिना PDF के सीधे मैन्युअल शुरू करें</button>
+        </div>
+      </div>
+
+      <!-- TAB B: RECOVER SAVED RECORD -->
+      <div id="gpane-rec" class="hidden">
+        <div class="field" style="margin-bottom:8px;"><label>Employee ID (HRMS)</label><input type="text" id="rec-emp" placeholder="जैसे: 40123456" /></div>
+        <div class="field" style="margin-bottom:8px;"><label>मोबाइल नंबर (10 अंक)</label><input type="text" inputmode="numeric" id="rec-mob" placeholder="10 अंकों का मोबाइल नंबर" /></div>
+        <div class="field" style="margin-bottom:10px;"><label>आपका 4-अंकों का पर्सनल PIN</label><input type="password" inputmode="numeric" maxlength="4" id="rec-pin" placeholder="••••" /></div>
+        <div class="pin-err" id="rec-err"></div>
+        <button type="button" class="btn btn-primary" id="btn-rec-go" style="width:100%; padding:10px;" onclick="recoverPublicRecord()">🔓 मेरा सेव डेटा खोलें</button>
+      </div>
+
+      <!-- TAB C: FORGOT PIN (VERIFY VIA PAN OR PRAN LAST 4) -->
+      <div id="gpane-fgt" class="hidden">
+        <div class="field" style="margin-bottom:7px;"><label>Employee ID (HRMS)</label><input type="text" id="fgt-emp" placeholder="आपका Employee ID" /></div>
+        <div class="field" style="margin-bottom:7px;"><label>मोबाइल नंबर (10 अंक)</label><input type="text" inputmode="numeric" id="fgt-mob" placeholder="10 अंकों का मोबाइल" /></div>
+        <div class="field" style="margin-bottom:7px;"><label>वेरिफ़िकेशन: PAN या PRAN के अंतिम 4 अक्षर/अंक</label><input type="text" maxlength="4" id="fgt-verify" placeholder="जैसे: 123A या 5678" /></div>
+        <div class="field" style="margin-bottom:9px;"><label>नया 4-अंकों का PIN सेट करें</label><input type="password" inputmode="numeric" maxlength="4" id="fgt-newpin" placeholder="••••" /></div>
+        <div class="pin-err" id="fgt-err"></div>
+        <button type="button" class="btn btn-exc" style="width:100%; padding:10px;" onclick="resetPublicPin()">🔑 वेरिफ़ाई करें और नया PIN सेट करें</button>
+      </div>
+
+      <div class="privacy-pill">
+        🔒 <strong>100% प्राइवेसी गारंटी:</strong> आपकी Pay Slip PDF केवल आपके फ़ोन/ब्राउज़र में ही पढ़ी जाती है (किसी बाहरी सर्वर पर अपलोड नहीं होती)। आपका एरियर डेटा आपके पर्सनल PIN से सुरक्षित सेव रहता है।
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN PUBLIC WORKSPACE -->
+  <div id="pub-shell" class="hidden">
+    <header class="topbar no-print">
+      <div class="topbar-inner">
+        <div class="brand">
+          <h1>🌐 बिहार शिक्षक एरियर पोर्टल <span class="sync-pill" id="pub-sync-pill">🟡 अनसेव्ड</span></h1>
+          <p id="pub-hdr-sub">अपनी PDF अपलोड करें, विवरण भरें और सभी सरकारी फ़ॉर्मेट में प्रिंट/PDF पाएँ</p>
+        </div>
+        <div class="top-actions">
+          <button class="btn btn-exc btn-sm" id="btn-pub-save" onclick="savePublicRecord(true)">💾 क्लाउड सेव</button>
+          <button class="btn btn-purple btn-sm" onclick="openAioModal()">📦 All-in-One PDF</button>
+          <button class="btn btn-dark btn-sm" onclick="logoutPublic()">🔓 बाहर निकलें</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- PROFILE + SCHOOL + BLOCK/DISTRICT + PIN SETUP -->
+      <div class="section-card no-print">
+        <div class="section-title">
+          <span>👤 शिक्षक, विद्यालय एवं प्रखंड/जिला विवरण (शपथ पत्र व BEO हस्ताक्षर हेतु)</span>
+          <span class="badge badge-green">Pay Slip केवल ब्राउज़र में (लोकल)</span>
+        </div>
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));">
+          <div class="field"><label>शिक्षक का नाम *</label><input type="text" id="p-name" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>Employee ID (HRMS) *</label><input type="text" id="p-empId" placeholder="जैसे: 40123456" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>मोबाइल नंबर (10 अंक) *</label><input type="text" inputmode="numeric" id="p-mob" placeholder="रिकवरी हेतु आवश्यक" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>पर्सनल 4-अंकों का PIN *</label><input type="password" inputmode="numeric" maxlength="4" id="p-pin" placeholder="सेव/रिकवरी PIN" /></div>
+          <div class="field"><label>श्रेणी (BPSC / EXC)</label><select id="p-cat" onchange="syncFromProfileInputs()"><option value="BPSC">BPSC</option><option value="EXC">विशिष्ट (EXC)</option><option value="REGULAR">नियमित / अन्य</option></select></div>
+          <div class="field"><label>पदनाम / कक्षा</label><input type="text" id="p-desig" placeholder="School Teacher (11-12)" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>ESKS / Teacher ID</label><input type="text" id="p-esks" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>PRAN NO</label><input type="text" id="p-pran" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>विद्यालय का नाम *</label><input type="text" id="s-school" placeholder="उच्च माध्यमिक विद्यालय..." oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>प्रखंड (Block) *</label><input type="text" id="s-block" placeholder="जैसे: कोईलवर" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>जिला (District) *</label><input type="text" id="s-dist" placeholder="जैसे: भोजपुर" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>प्रधानाध्यापक का नाम</label><input type="text" id="s-hm" placeholder="वैकल्पिक" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>बैंक खाता संख्या</label><input type="text" id="p-acc" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>IFSC कोड</label><input type="text" id="p-ifsc" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>PAN नंबर</label><input type="text" id="p-pan" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>DOJ Service</label><input type="text" id="p-dojs" placeholder="DD.MM.YYYY" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>DOJ Exclusive</label><input type="text" id="p-dojex" placeholder="DD.MM.YYYY" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>DOJ School</label><input type="text" id="p-dojc" placeholder="DD.MM.YYYY" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>पिता / पति का नाम</label><input type="text" id="p-father" oninput="syncFromProfileInputs()" /></div>
+          <div class="field"><label>स्थायी पता</label><input type="text" id="p-addr" oninput="syncFromProfileInputs()" /></div>
+        </div>
+      </div>
+
+      <!-- ARREAR EDITOR CARD -->
+      <div class="section-card no-print">
+        <div class="section-title">
+          <span>💰 वेतन विवरण, Pay Slip रीडर एवं पूर्व प्राप्त एरियर</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-light btn-sm" onclick="addEmptyMonthRow()">➕ माह जोड़ें</button>
+            <button class="btn btn-danger btn-sm" onclick="clearMonthRows()">🗑️ खाली</button>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:9px;">
+          <label>एरियर शीट शीर्षक</label>
+          <input type="text" id="arr-sheet-title" value="YEARLY INCREMENT, DA & HRA ARREAR" oninput="renderPrintPreview()" />
+        </div>
+
+        <div class="pa-box">
+          <div class="pa-hdr">
+            <span>🧾 पूर्व में प्राप्त सभी एरियर (PDF से ऑटो-डिटेक्टेड)</span>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <select id="pa-basis-sel" class="inline-select" style="width:auto; font-weight:700; font-size:0.74rem;" onchange="setPriorArrearBasis(this.value)">
+                <option value="gross">Gross (बिना NPS)</option>
+                <option value="net">Net (NPS के बाद)</option>
+              </select>
+              <span class="badge badge-warn" id="pa-total-badge">कुल घटाया: ₹0</span>
+              <button type="button" class="btn btn-light btn-xs" onclick="addPriorArrearManual()">➕ जोड़ें</button>
+            </div>
+          </div>
+          <div id="prior-arrears-list"></div>
+        </div>
+
+        <div class="upload-drop">
+          <div>
+            <strong style="font-size:0.85rem; color:#1e3a8a;">📄 और Pay Slip PDF जोड़ें (केवल ब्राउज़र में लोकली पढ़ी जाएगी)</strong>
+            <div style="font-size:0.74rem; color:#334155;">अलग-अलग वित्तीय वर्ष (2024-25, 2025-26, 2026-27) की PDF जोड़ सकते हैं।</div>
+          </div>
+          <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
+            <label style="font-size:0.73rem; font-weight:700;"><input type="checkbox" id="chk-preserve-payable" checked /> Payable सुरक्षित रखें</label>
+            <button class="btn btn-primary btn-sm" id="btn-parse-pdf" onclick="document.getElementById('hrms-pdf-input').click()">📤 Pay Slip PDF चुनें</button>
+            <input type="file" id="hrms-pdf-input" accept=".pdf" multiple class="hidden" onchange="onWorkspacePdfUpload(event)" />
+          </div>
+        </div>
+        <div id="parse-summary-bar" class="hidden" style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:7px 10px; border-radius:8px; font-size:0.78rem; font-weight:600; margin-bottom:10px;"></div>
+
+        <div class="toolbar sub-bar" style="gap:6px;">
+          <button class="btn btn-purple btn-sm" onclick="applyBiharDASlabs()">⚡ बिहार DA स्लैब (42–63%)</button>
+          <select id="rng-from" class="inline-select" style="width:auto;"></select><span>से</span>
+          <select id="rng-to" class="inline-select" style="width:auto;"></select>
+          <input type="number" id="rng-basic" class="inline-input" style="width:82px;" placeholder="Basic" />
+          <input type="number" step="0.5" id="rng-da" class="inline-input" style="width:58px;" placeholder="DA%" />
+          <input type="number" step="0.5" id="rng-hra" class="inline-input" style="width:58px;" placeholder="HRA%" />
+          <button class="btn btn-primary btn-sm" onclick="applyRangeRule()">✅ लागू</button>
+        </div>
+
+        <div class="ed-wrap">
+          <table class="ed-tbl">
+            <thead>
+              <tr>
+                <th rowspan="2" class="ed-freeze-1">#</th><th rowspan="2" class="ed-freeze-2">माह 📌</th>
+                <th colspan="8" style="background:#ecfdf5;">प्राप्त (Received)</th>
+                <th colspan="5" style="background:#eff6ff;">देय (Payable)</th>
+                <th colspan="5" style="background:#fef3c7;">अंतर (Diff)</th><th rowspan="2">✕</th>
+              </tr>
+              <tr><th>Basic</th><th>DA</th><th>HRA</th><th>Med</th><th>GIS</th><th>NPS</th><th>PTax</th><th>Net</th><th>Basic</th><th>DA%</th><th>HRA%</th><th>NPS?</th><th>Net</th><th>Basic</th><th>DA</th><th>HRA</th><th>NPS(-)</th><th>Diff</th></tr>
+            </thead>
+            <tbody id="ed-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="range-filter-bar no-print">
+        <strong style="color:#4c1d95;">📅 रिपोर्ट अवधि:</strong>
+        <select id="rep-from" class="inline-select" style="width:auto;" onchange="onReportRangeChange()"></select><span>से</span>
+        <select id="rep-to" class="inline-select" style="width:auto;" onchange="onReportRangeChange()"></select>
+        <span class="badge badge-purple" id="rep-range-badge">0 माह</span>
+        <div style="display:flex; gap:5px; flex-wrap:wrap; margin-left:auto;">
+          <button class="range-pill" onclick="applyQuickRange('ALL')">सभी</button>
+          <button class="range-pill" onclick="applyQuickRange('2024')">2024</button>
+          <button class="range-pill" onclick="applyQuickRange('JAN25_ON')">Jan-25+</button>
+          <button class="range-pill" onclick="applyQuickRange('FY2425')">FY 24-25</button>
+          <button class="range-pill" onclick="applyQuickRange('FY2526')">FY 25-26</button>
+          <button class="range-pill" onclick="applyQuickRange('FY2627')">FY 26-27</button>
+        </div>
+      </div>
+
+      <div class="fmt-tabs no-print">
+        <button class="fmt-btn active" id="ft-vihit_da" onclick="switchFormat('vihit_da')">📄 1. विहित DA</button>
+        <button class="fmt-btn" id="ft-vihit_pdf" onclick="switchFormat('vihit_pdf')">📋 2. आधिकारिक DA</button>
+        <button class="fmt-btn" id="ft-vihit_hra" onclick="switchFormat('vihit_hra')">🏠 3. विहित HRA</button>
+        <button class="fmt-btn" id="ft-hra_order" onclick="switchFormat('hra_order')">📜 4. HRA (आदेश)</button>
+        <button class="fmt-btn" id="ft-vihit_both" onclick="switchFormat('vihit_both')">📊 5. DA+HRA</button>
+        <button class="fmt-btn" id="ft-register" onclick="switchFormat('register')">📓 6. रजिस्टर</button>
+        <button class="fmt-btn" id="ft-full29" onclick="switchFormat('full29')">📑 7. 29-कॉलम</button>
+        <button class="fmt-btn" id="ft-shapath" onclick="switchFormat('shapath')">⚖️ 8. शपथ पत्र</button>
+      </div>
+
+      <div id="hra-order-opts" class="section-card no-print hidden" style="padding:10px;">
+        <div class="toolbar" style="margin:0;">
+          <select id="ho-from" class="inline-select" style="width:auto;"></select><span>से</span>
+          <select id="ho-to" class="inline-select" style="width:auto;"></select>
+          <input type="text" id="ho-order-no" class="inline-input" style="flex:1; min-width:150px;" value="2057 / 15.11.2024" />
+          <input type="text" id="ho-eff-date" class="inline-input" style="width:125px;" value="01.12.2023" />
+          <button class="btn btn-primary btn-sm" onclick="applyHraOrderRange()">✅ लागू</button>
+        </div>
+      </div>
+
+      <div id="shapath-opts" class="section-card no-print hidden" style="padding:10px;">
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));">
+          <div class="field"><label>भाषा</label><select id="sh-lang" onchange="renderPrintPreview()"><option value="hi">हिंदी</option><option value="en">English</option></select></div>
+          <div class="field"><label>राशि मोड</label><select id="sh-amt-mode" onchange="renderPrintPreview()"><option value="net">Net Arrear</option><option value="da">DA Arrear</option><option value="hra">HRA Arrear</option><option value="blank">खाली</option></select></div>
+          <div class="field"><label>अवधि से</label><input type="text" id="sh-from" oninput="renderPrintPreview()" /></div>
+          <div class="field"><label>अवधि तक</label><input type="text" id="sh-to" oninput="renderPrintPreview()" /></div>
+          <div class="field"><label>पहचान सं. (केवल प्रिंट)</label><input type="text" id="sh-id-printonly" autocomplete="off" oninput="renderPrintPreview()" /></div>
+        </div>
+      </div>
+
+      <div class="share-bar no-print">
+        <input type="text" id="auto-pdf-filename" class="fname-input" oninput="manualFilenameEdited=true" />
+        <button class="btn btn-light btn-sm" id="btn-fit-toggle" onclick="toggleMobileFit()">🔍 100% ज़ूम</button>
+        <button class="btn btn-primary btn-sm" onclick="nativePrint()">🖨️ प्रिंट</button>
+        <button class="btn btn-exc btn-sm" id="btn-dl-pdf" onclick="exportPdf('download')">📥 PDF डाउनलोड</button>
+        <button class="btn btn-wa btn-sm" id="btn-share-pdf" onclick="exportPdf('share')">📤 WhatsApp शेयर</button>
+      </div>
+
+      <div class="print-controls no-print" id="arr-controls"></div>
+      <div class="sheets-viewport" id="arr-preview"></div>
+    </main>
+  </div>
+
+  <!-- ALL-IN-ONE MERGE MODAL (INCLUDING LOCAL BROWSER PAY SLIP PDF!) -->
+  <div class="modal-backdrop no-print" id="aio-modal" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="modal modal-sm">
+      <div class="modal-hdr"><h3>📦 All-in-One मर्ज PDF</h3><button class="btn btn-light btn-sm" onclick="document.getElementById('aio-modal').classList.remove('open')">✕</button></div>
+      <div class="field" style="margin-bottom:9px;"><label>फ़ाइल नाम</label><input type="text" id="aio-filename" /></div>
+      <div id="aio-checks" style="max-height:46vh; overflow-y:auto; margin-bottom:10px;"></div>
+      <div id="aio-prog" class="hidden" style="background:#eff6ff; color:#1e3a8a; padding:7px 9px; border-radius:8px; font-size:0.79rem; font-weight:700; margin-bottom:9px;"></div>
+      <div class="modal-footer">
+        <button class="btn btn-light btn-sm" onclick="document.getElementById('aio-modal').classList.remove('open')">बंद</button>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-exc btn-sm" id="btn-aio-dl" onclick="runAio('download')">📥 डाउनलोड</button>
+          <button class="btn btn-wa btn-sm" id="btn-aio-sh" onclick="runAio('share')">📤 शेयर</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="aio-stage"></div>
+
+  <script>
+    if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const AE = window.ArrearEngine;
+    const PUB_SESS_KEY = 'mbhs_bihar_pub_sess_v1';
+
+    let userKey = '';
+    let activePinHash = '';
+    let localPdfFiles = [];
+    let profile = { name: '', employeeId: '', mobile: '', pdfTarget: 'BPSC', designation: '', teacherId: '', pran: '', bankName: '', bankAccount: '', ifsc: '', pan: '', dojService: '', dojExclusive: '', dojCurrent: '', fatherName: '', address: '', hraPct: '10%' };
+    let school = { schoolName: '', blockName: '', districtName: '', hmName: '' };
+    let fmtStore = AE.buildFormatStore({}, 'mbhs_pub_fmt_v11');
+    let activeFormat = 'vihit_da';
+    let rows = [];
+    let priorArrears = [];
+    let reportRange = { fromKey: '', toKey: '' };
+    let manualFilenameEdited = false;
+    let autoSaveTimer = null;
+
+    function buildUserKey(empId, mobile) {
+      const e = String(empId || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const m = String(mobile || '').replace(/\D/g, '').slice(-10);
+      if (e.length < 3 || m.length < 10) return '';
+      return `emp_${e}_mob_${m}`;
+    }
+
+    function switchGateTab(t) {
+      ['new', 'rec', 'fgt'].forEach(k => {
+        document.getElementById('gpane-' + k).classList.toggle('hidden', k !== t);
+        document.getElementById('gtab-' + k).classList.toggle('active', k === t);
+      });
+    }
+
+    function enterWorkspace() {
+      document.getElementById('pub-gate').classList.add('hidden');
+      document.getElementById('pub-shell').classList.remove('hidden');
+      hydrateInputsFromState();
+      renderPriorArrearsPanel();
+      renderControls();
+      recalcAndRender();
+    }
+
+    function startBlankWorkspace() { enterWorkspace(); }
+
+    async function startFromGatePdf(e) {
+      const files = Array.from(e.target.files || []); if (!files.length) return;
+      const btn = document.getElementById('btn-gate-pdf'); btn.disabled = true; btn.textContent = '⏳ PDF पढ़ रहा है...';
+      try {
+        localPdfFiles = files;
+        const parsed = await AE.parseHrmsPdfFiles(files, { existingRows: [], preservePayable: false, defaultHraPct: 10 });
+        rows = parsed.rows;
+        priorArrears = AE.mergePriorArrears([], parsed.detectedArrears);
+        const m = parsed.meta || {};
+        ['name', 'employeeId', 'pran', 'designation', 'dojService', 'pan', 'bankName', 'bankAccount', 'ifsc', 'retirementDate'].forEach(k => { if (m[k]) profile[k] = m[k]; });
+        reportRange = rows.length ? { fromKey: rows[0].monthKey, toKey: rows[rows.length - 1].monthKey } : { fromKey: '', toKey: '' };
+        enterWorkspace();
+        syncDateRangeFromRows();
+        const sb = document.getElementById('parse-summary-bar'); sb.classList.remove('hidden');
+        sb.innerHTML = `✅ ${rows.length} माह का डेटा आपकी PDF से ऑटो-लोड हो गया — अब विद्यालय, प्रखंड/जिला, मोबाइल व 4-अंकों का PIN डालकर सेव करें!`;
+      } catch (err) { alert('PDF पढ़ने में त्रुटि: ' + (err.message || err)); }
+      finally { btn.disabled = false; btn.textContent = '📤 Pay Slip PDF से तुरंत शुरू करें'; e.target.value = ''; }
+    }
+
+    async function recoverPublicRecord() {
+      const emp = document.getElementById('rec-emp').value.trim();
+      const mob = document.getElementById('rec-mob').value.trim();
+      const pin = document.getElementById('rec-pin').value.trim();
+      const errEl = document.getElementById('rec-err');
+      const uk = buildUserKey(emp, mob);
+      if (!uk || !/^\d{4}$/.test(pin)) { errEl.textContent = 'सही Employee ID, 10-अंकों का मोबाइल और 4-अंकों का PIN भरें।'; return; }
+      errEl.textContent = '';
+      const btn = document.getElementById('btn-rec-go'); btn.disabled = true; btn.textContent = '⏳ खोज रहा है...';
+      try {
+        const snap = await MBHS.publicArrearCol().doc(uk).get();
+        if (!snap.exists) throw new Error('NOT_FOUND');
+        const d = snap.data();
+        const h = await MBHS.hashPin(uk, pin);
+        if (d.pinHash !== h) throw new Error('BAD_PIN');
+        userKey = uk; activePinHash = h;
+        profile = { ...profile, ...(d.profile || {}) };
+        school = { ...school, ...(d.school || {}) };
+        rows = Array.isArray(d.rows) ? d.rows : [];
+        priorArrears = Array.isArray(d.priorArrears) ? d.priorArrears : [];
+        reportRange = d.reportRange || { fromKey: '', toKey: '' };
+        if (d.fmtSettings) fmtStore = AE.buildFormatStore(d.fmtSettings, 'mbhs_pub_fmt_v11');
+        document.getElementById('arr-sheet-title').value = d.sheetTitle || 'YEARLY INCREMENT, DA & HRA ARREAR';
+        document.getElementById('p-pin').value = pin;
+        enterWorkspace();
+        syncDateRangeFromRows();
+        setPubSyncPill('synced', '🟢 रिकवर हुआ');
+        MBHS.showToast(`✅ ${profile.name || 'आपका'} सेव डेटा खुल गया!`);
+      } catch (err) {
+        if (err.message === 'NOT_FOUND') errEl.textContent = '❌ इस Employee ID व मोबाइल से कोई सेव रिकॉर्ड नहीं मिला।';
+        else if (err.message === 'BAD_PIN') errEl.textContent = '❌ गलत PIN! भूल गए हों तो "PIN भूल गए?" टैब इस्तेमाल करें।';
+        else errEl.textContent = '⚠️ त्रुटि: ' + (err.message || err);
+      } finally { btn.disabled = false; btn.textContent = '🔓 मेरा सेव डेटा खोलें'; }
+    }
+
+    async function resetPublicPin() {
+      const emp = document.getElementById('fgt-emp').value.trim();
+      const mob = document.getElementById('fgt-mob').value.trim();
+      const ver = document.getElementById('fgt-verify').value.trim().toUpperCase();
+      const npin = document.getElementById('fgt-newpin').value.trim();
+      const errEl = document.getElementById('fgt-err');
+      const uk = buildUserKey(emp, mob);
+      if (!uk || ver.length < 4 || !/^\d{4}$/.test(npin)) { errEl.textContent = 'सभी विवरण और नया 4-अंकों का PIN सही भरें।'; return; }
+      errEl.textContent = '';
+      try {
+        const snap = await MBHS.publicArrearCol().doc(uk).get();
+        if (!snap.exists) { errEl.textContent = '❌ कोई रिकॉर्ड नहीं मिला।'; return; }
+        const p = snap.data().profile || {};
+        const pan4 = String(p.pan || '').trim().toUpperCase().slice(-4);
+        const pran4 = String(p.pran || '').replace(/\D/g, '').slice(-4);
+        if (ver !== pan4 && ver !== pran4) { errEl.textContent = '❌ PAN/PRAN के अंतिम 4 अक्षर/अंक मैच नहीं हुए।'; return; }
+        const newHash = await MBHS.hashPin(uk, npin);
+        await MBHS.publicArrearCol().doc(uk).set({ pinHash: newHash, updatedAt: Date.now() }, { merge: true });
+        MBHS.showToast('✅ नया PIN सेट हो गया! अब रिकवरी टैब से लॉग-इन करें।');
+        document.getElementById('rec-emp').value = emp;
+        document.getElementById('rec-mob').value = mob;
+        document.getElementById('rec-pin').value = npin;
+        switchGateTab('rec');
+      } catch (err) { errEl.textContent = '⚠️ रीसेट त्रुटि: ' + (err.message || err); }
+    }
+
+    function setPubSyncPill(cls, txt) { const el = document.getElementById('pub-sync-pill'); if (el) { el.className = 'sync-pill ' + cls; el.textContent = txt; } }
+
+    function hydrateInputsFromState() {
+      document.getElementById('p-name').value = profile.name || '';
+      document.getElementById('p-empId').value = profile.employeeId || '';
+      document.getElementById('p-mob').value = profile.mobile || '';
+      document.getElementById('p-cat').value = profile.pdfTarget || 'BPSC';
+      document.getElementById('p-desig').value = profile.designation || '';
+      document.getElementById('p-esks').value = profile.teacherId || '';
+      document.getElementById('p-pran').value = profile.pran || '';
+      document.getElementById('p-acc').value = profile.bankAccount || '';
+      document.getElementById('p-ifsc').value = profile.ifsc || '';
+      document.getElementById('p-pan').value = profile.pan || '';
+      document.getElementById('p-dojs').value = profile.dojService || '';
+      document.getElementById('p-dojex').value = profile.dojExclusive || '';
+      document.getElementById('p-dojc').value = profile.dojCurrent || '';
+      document.getElementById('p-father').value = profile.fatherName || '';
+      document.getElementById('p-addr').value = profile.address || '';
+      document.getElementById('s-school').value = school.schoolName || '';
+      document.getElementById('s-block').value = school.blockName || '';
+      document.getElementById('s-dist').value = school.districtName || '';
+      document.getElementById('s-hm').value = school.hmName || '';
+      document.getElementById('pub-hdr-sub').textContent = `${profile.name || 'बिहार शिक्षक'} • ${school.schoolName || 'अपना विद्यालय विवरण भरें'}`;
+    }
+
+    function syncFromProfileInputs() {
+      profile.name = document.getElementById('p-name').value.trim();
+      profile.employeeId = document.getElementById('p-empId').value.trim();
+      profile.mobile = document.getElementById('p-mob').value.trim();
+      profile.pdfTarget = document.getElementById('p-cat').value;
+      profile.designation = document.getElementById('p-desig').value.trim();
+      profile.teacherId = document.getElementById('p-esks').value.trim();
+      profile.pran = document.getElementById('p-pran').value.trim();
+      profile.bankAccount = document.getElementById('p-acc').value.trim();
+      profile.ifsc = document.getElementById('p-ifsc').value.trim().toUpperCase();
+      profile.pan = document.getElementById('p-pan').value.trim().toUpperCase();
+      profile.dojService = document.getElementById('p-dojs').value.trim();
+      profile.dojExclusive = document.getElementById('p-dojex').value.trim();
+      profile.dojCurrent = document.getElementById('p-dojc').value.trim();
+      profile.fatherName = document.getElementById('p-father').value.trim();
+      profile.address = document.getElementById('p-addr').value.trim();
+      school.schoolName = document.getElementById('s-school').value.trim();
+      school.blockName = document.getElementById('s-block').value.trim();
+      school.districtName = document.getElementById('s-dist').value.trim();
+      school.hmName = document.getElementById('s-hm').value.trim();
+      document.getElementById('pub-hdr-sub').textContent = `${profile.name || 'बिहार शिक्षक'} • ${school.schoolName || 'विद्यालय'}`;
+      renderPrintPreview();
+      scheduleAutoSave();
+    }
+
+    function scheduleAutoSave() {
+      clearTimeout(autoSaveTimer);
+      if (userKey && activePinHash) autoSaveTimer = setTimeout(() => savePublicRecord(false), 1800);
+    }
+
+    async function savePublicRecord(explicit) {
+      const uk = buildUserKey(profile.employeeId, profile.mobile);
+      const pinVal = (document.getElementById('p-pin').value || '').trim();
+      if (!uk) {
+        if (explicit) MBHS.showToast('⚠️ सेव करने के लिए Employee ID और 10-अंकों का मोबाइल नंबर भरें');
+        return;
+      }
+      if (!activePinHash && !/^\d{4}$/.test(pinVal)) {
+        if (explicit) MBHS.showToast('⚠️ सेव करने के लिए अपना 4-अंकों का पर्सनल PIN भरें');
+        return;
+      }
+      setPubSyncPill('saving', '🟡 सेव हो रहा...');
+      try {
+        const hash = /^\d{4}$/.test(pinVal) ? await MBHS.hashPin(uk, pinVal) : activePinHash;
+        userKey = uk; activePinHash = hash;
+        const c = getCfg(), act = getActiveRows(), comp = act.map(AE.computeRow);
+        const tot = AE.computeTotals(comp, priorArrears, c);
+        await MBHS.publicArrearCol().doc(uk).set({
+          pinHash: hash,
+          profile, school,
+          sheetTitle: document.getElementById('arr-sheet-title').value,
+          rows: JSON.parse(JSON.stringify(rows)),
+          priorArrears: JSON.parse(JSON.stringify(priorArrears)),
+          reportRange: { ...reportRange },
+          fmtSettings: fmtStore,
+          period: act.length ? `${act[0].label} – ${act[act.length - 1].label}` : '',
+          summary: { basicArrear: tot.dBasic, daArrear: tot.dDa, hraArrear: tot.dHra, npsArrear: tot.dNps, prevArrearGross: tot.rawPrevGross, prevArrearNet: tot.rawPrevNet, netArrear: tot.netArrear },
+          updatedAt: Date.now()
+        }, { merge: true });
+        setPubSyncPill('synced', '🟢 क्लाउड सेव');
+        if (explicit) MBHS.showToast('💾 आपका पूरा डेटा व सेटिंग्स क्लाउड में सेव हो गईं!');
+      } catch (err) {
+        setPubSyncPill('offline', '🔴 सेव विफल');
+        if (explicit) alert('क्लाउड सेव त्रुटि: ' + (err.message || err));
+      }
+    }
+
+    async function onWorkspacePdfUpload(e) {
+      const files = Array.from(e.target.files || []); if (!files.length) return;
+      const btn = document.getElementById('btn-parse-pdf'); btn.disabled = true; btn.textContent = '⏳...';
+      try {
+        files.forEach(f => { if (!localPdfFiles.some(x => x.name === f.name && x.size === f.size)) localPdfFiles.push(f); });
+        const parsed = await AE.parseHrmsPdfFiles(files, { existingRows: rows, preservePayable: document.getElementById('chk-preserve-payable').checked, defaultHraPct: 10 });
+        rows = parsed.rows;
+        priorArrears = AE.mergePriorArrears(priorArrears, parsed.detectedArrears);
+        const m = parsed.meta || {};
+        ['name', 'employeeId', 'pran', 'designation', 'dojService', 'pan', 'bankName', 'bankAccount', 'ifsc'].forEach(k => { if (m[k] && !profile[k]) profile[k] = m[k]; });
+        hydrateInputsFromState();
+        reportRange = rows.length ? { fromKey: rows[0].monthKey, toKey: rows[rows.length - 1].monthKey } : { fromKey: '', toKey: '' };
+        syncDateRangeFromRows(); renderPriorArrearsPanel(); recalcAndRender(); scheduleAutoSave();
+        const sb = document.getElementById('parse-summary-bar'); sb.classList.remove('hidden');
+        sb.innerHTML = `✅ कुल ${rows.length} महीने लोड हो गए (PDF केवल आपके ब्राउज़र में है)।`;
+      } catch (err) { alert('PDF त्रुटि: ' + (err.message || err)); }
+      finally { btn.disabled = false; btn.textContent = '📤 Pay Slip PDF चुनें'; e.target.value = ''; }
+    }
+
+    function getCfg(k) { const fk = k || activeFormat; if (!fmtStore[fk]) fmtStore[fk] = { ...AE.BASE_FMT_DEFAULTS, ...(AE.PER_FORMAT_OVERRIDES[fk] || {}) }; return fmtStore[fk]; }
+    function saveFmtStore() { try { localStorage.setItem('mbhs_pub_fmt_v11', JSON.stringify(fmtStore)); } catch (e) {} scheduleAutoSave(); }
+    function normalizeReportRange() { if (!rows.length) { reportRange = { fromKey: '', toKey: '' }; return; } const ks = rows.map(r => r.monthKey); if (!reportRange.fromKey || !ks.includes(reportRange.fromKey)) reportRange.fromKey = ks[0]; if (!reportRange.toKey || !ks.includes(reportRange.toKey)) reportRange.toKey = ks[ks.length - 1]; }
+    function getActiveRows() { if (!rows.length) return []; normalizeReportRange(); return rows.filter(r => r.monthKey >= reportRange.fromKey && r.monthKey <= reportRange.toKey); }
+    function isRowInRange(r) { return !reportRange.fromKey || (r.monthKey >= reportRange.fromKey && r.monthKey <= reportRange.toKey); }
+    function syncReportRangeUI() {
+      const f = document.getElementById('rep-from'), t = document.getElementById('rep-to'), b = document.getElementById('rep-range-badge');
+      normalizeReportRange();
+      if (!rows.length) { f.innerHTML = '<option value="">--</option>'; t.innerHTML = '<option value="">--</option>'; b.textContent = '0 माह'; return; }
+      const o = rows.map(r => `<option value="${AE.esc(r.monthKey)}">${AE.esc(r.label)}</option>`).join('');
+      f.innerHTML = o; t.innerHTML = o; f.value = reportRange.fromKey; t.value = reportRange.toKey;
+      b.textContent = `${getActiveRows().length}/${rows.length} माह`;
+    }
+    function onReportRangeChange() { let fk = document.getElementById('rep-from').value, tk = document.getElementById('rep-to').value; if (fk > tk) [fk, tk] = [tk, fk]; reportRange = { fromKey: fk, toKey: tk }; syncDateRangeFromRows(); recalcAndRender(); }
+    function applyQuickRange(p) {
+      if (!rows.length) return;
+      const ks = rows.map(r => r.monthKey), pick = fn => { const s = ks.filter(fn); return s.length ? [s[0], s[s.length - 1]] : null; };
+      let r = [ks[0], ks[ks.length - 1]];
+      if (p === '2024') r = pick(k => k >= '2024-01' && k <= '2024-12') || r;
+      else if (p === 'JAN25_ON') r = pick(k => k >= '2025-01') || r;
+      else if (p === 'FY2425') r = pick(k => k >= '2024-03' && k <= '2025-02') || r;
+      else if (p === 'FY2526') r = pick(k => k >= '2025-03' && k <= '2026-02') || r;
+      else if (p === 'FY2627') r = pick(k => k >= '2026-03' && k <= '2027-02') || r;
+      reportRange = { fromKey: r[0], toKey: r[1] }; syncDateRangeFromRows(); recalcAndRender();
+    }
+    function syncDateRangeFromRows() {
+      const a = getActiveRows(); if (!a.length) return;
+      const f = a[0].monthKey.split('-'), l = a[a.length - 1].monthKey.split('-');
+      document.getElementById('sh-from').value = `01.${f[1]}.${f[0]}`;
+      document.getElementById('sh-to').value = `${new Date(Number(l[0]), Number(l[1]), 0).getDate()}.${l[1]}.${l[0]}`;
+    }
+
+    function setPriorArrearBasis(b) { getCfg().prevArrearBasis = b === 'net' ? 'net' : 'gross'; saveFmtStore(); renderPriorArrearsPanel(); renderControls(); renderPrintPreview(); }
+    function setNpsMode(yes) { const c = getCfg(); c.deductNps = !!yes; c.prevArrearBasis = c.deductNps ? 'net' : 'gross'; saveFmtStore(); renderPriorArrearsPanel(); renderControls(); renderPrintPreview(); }
+    function renderPriorArrearsPanel() {
+      const box = document.getElementById('prior-arrears-list'), basis = getCfg().prevArrearBasis || 'gross';
+      const tot = priorArrears.reduce((s, p) => s + (p.deduct ? AE.getPriorArrearAmt(p, basis) : 0), 0);
+      document.getElementById('pa-total-badge').textContent = `कुल घटाया (${basis === 'gross' ? 'Gross' : 'Net'}): ₹${tot}`;
+      document.getElementById('pa-basis-sel').value = basis;
+      if (!priorArrears.length) { box.innerHTML = `<div style="font-size:0.75rem; color:#78350f;">कोई पूर्व प्राप्त एरियर नहीं मिला।</div>`; return; }
+      box.innerHTML = priorArrears.map((p, i) => `
+        <div class="pa-row">
+          <input type="text" class="inline-input" value="${AE.esc(AE.getPriorArrearDisplayLabel(p, basis))}" onchange="patchPA(${i},'label',this.value)" />
+          <input type="number" class="inline-input" value="${AE.getPriorArrearAmt(p, basis)}" oninput="patchPA(${i},'amt',this.value)" />
+          <label class="pa-chk"><input type="checkbox" ${p.deduct ? 'checked' : ''} onchange="patchPA(${i},'deduct',this.checked)" /> घटाएँ</label>
+          <button class="btn btn-danger btn-xs" onclick="priorArrears.splice(${i},1); renderPriorArrearsPanel(); renderPrintPreview();">✕</button>
+        </div>`).join('');
+    }
+    function addPriorArrearManual() { priorArrears.push({ id: 'pa_' + Date.now(), type: 'Other Arrear', label: 'पूर्व प्राप्त अन्य एरियर', customLabel: '', net: 0, gross: 0, bt: 0, deduct: true, showInPrint: true, details: [] }); renderPriorArrearsPanel(); }
+    function patchPA(i, f, v) {
+      const p = priorArrears[i], b = getCfg().prevArrearBasis || 'gross'; if (!p) return;
+      if (f === 'deduct') { p.deduct = !!v; p.showInPrint = !!v; renderPriorArrearsPanel(); renderPrintPreview(); scheduleAutoSave(); return; }
+      if (f === 'amt') { const n = Math.round(Number(v) || 0); if (b === 'gross') { p.gross = n; if (!p.net) p.net = n; } else { p.net = n; if (!p.gross) p.gross = n; } }
+      else { p.label = v; p.customLabel = v; }
+      renderPriorArrearsPanel(); renderPrintPreview(); scheduleAutoSave();
+    }
+
+    function applyBiharDASlabs() { rows.forEach(r => { const [y, m] = (r.monthKey || '2025-01').split('-').map(Number); r.pDaPct = AE.biharDefaultDAPct(y, m); }); recalcAndRender(); scheduleAutoSave(); }
+    function applyRangeRule() {
+      if (!rows.length) return;
+      const i1 = Number(document.getElementById('rng-from').value), i2 = Number(document.getElementById('rng-to').value);
+      const lo = Math.min(i1, i2), hi = Math.max(i1, i2);
+      const b = document.getElementById('rng-basic').value, d = document.getElementById('rng-da').value, h = document.getElementById('rng-hra').value;
+      for (let i = lo; i <= hi; i++) { if (b !== '') rows[i].pBasic = Number(b); if (d !== '') rows[i].pDaPct = Number(d); if (h !== '') rows[i].pHraPct = Number(h); }
+      recalcAndRender(); scheduleAutoSave();
+    }
+    function applyHraOrderRange() {
+      if (!rows.length) return;
+      const i1 = Number(document.getElementById('ho-from').value), i2 = Number(document.getElementById('ho-to').value);
+      const o = document.getElementById('ho-order-no').value.trim(), e = document.getElementById('ho-eff-date').value.trim();
+      for (let i = Math.min(i1, i2); i <= Math.max(i1, i2); i++) { rows[i].hraOrderNo = o; rows[i].hraEffDate = e; }
+      renderPrintPreview(); scheduleAutoSave();
+    }
+    function addEmptyMonthRow() {
+      let y = 2025, m = 1;
+      if (rows.length) { const [ly, lm] = rows[rows.length - 1].monthKey.split('-').map(Number); m = lm === 12 ? 1 : lm + 1; y = lm === 12 ? ly + 1 : ly; }
+      const b = rows.length ? rows[rows.length - 1].rBasic : 31000;
+      rows.push({ monthKey: `${y}-${String(m).padStart(2, '0')}`, label: `${AE.MONTHS_EN[m - 1]}-${String(y).slice(2)}`, rBasic: b, rDa: Math.round(b * 0.5), rHra: Math.round(b * 0.05), rMed: 1000, rGis: 30, rNps: Math.round(b * 0.15), rPtax: 0, pBasic: b, pDaPct: AE.biharDefaultDAPct(y, m), pHraPct: 10, pMed: 1000, pGis: 30, pPtax: 0, pNpsOn: true, remark: '', hraOrderNo: '2057 / 15.11.2024', hraEffDate: '01.12.2023' });
+      syncDateRangeFromRows(); recalcAndRender(); scheduleAutoSave();
+    }
+    function clearMonthRows() { if (rows.length && confirm('सभी माह हटाएँ?')) { rows = []; recalcAndRender(); } }
+    function patchRow(i, k, v) { if (!rows[i]) return; rows[i][k] = k === 'pNpsOn' ? !!v : (k === 'label' ? v : Number(v)); recalcAndRender(); scheduleAutoSave(); }
+
+    function recalcAndRender() {
+      const opts = rows.map((r, i) => `<option value="${i}">${AE.esc(r.label)}</option>`).join('') || '<option value="">--</option>';
+      ['rng-from', 'rng-to', 'ho-from', 'ho-to'].forEach(id => { const el = document.getElementById(id); if (!el) return; el.innerHTML = opts; if (id.endsWith('-to') && rows.length) el.value = String(rows.length - 1); });
+      syncReportRangeUI();
+      const comp = rows.map(AE.computeRow);
+      document.getElementById('ed-tbody').innerHTML = comp.length ? comp.map((c, i) => `
+        <tr class="${isRowInRange(c) ? '' : 'row-out-range'}">
+          <td class="ed-freeze-1">${i + 1}</td>
+          <td class="ed-freeze-2"><input type="text" class="mon-in" value="${AE.esc(c.label)}" onchange="patchRow(${i},'label',this.value)" /></td>
+          <td><input type="number" value="${c.rBasic}" onchange="patchRow(${i},'rBasic',this.value)" /></td>
+          <td><input type="number" value="${c.rDa}" onchange="patchRow(${i},'rDa',this.value)" /><span class="audit-chip ${c.rDaPct + 0.3 < c.pDaPct ? 'audit-low' : 'audit-ok'}">${c.rDaPct}%</span></td>
+          <td><input type="number" value="${c.rHra}" onchange="patchRow(${i},'rHra',this.value)" /><span class="audit-chip ${c.rHraPct + 0.3 < c.pHraPct ? 'audit-low' : 'audit-ok'}">${c.rHraPct}%</span></td>
+          <td><input type="number" value="${c.rMed}" onchange="patchRow(${i},'rMed',this.value)" /></td>
+          <td><input type="number" class="gis-in" value="${c.rGis}" onchange="patchRow(${i},'rGis',this.value)" /></td>
+          <td><input type="number" value="${c.rNps}" onchange="patchRow(${i},'rNps',this.value)" /></td>
+          <td><input type="number" value="${c.rPtax}" onchange="patchRow(${i},'rPtax',this.value)" /></td>
+          <td style="font-weight:700;">${c.rNet}</td>
+          <td><input type="number" value="${c.pBasic}" onchange="patchRow(${i},'pBasic',this.value)" /></td>
+          <td><input type="number" step="0.5" class="pct-in" value="${c.pDaPct}" onchange="patchRow(${i},'pDaPct',this.value)" /></td>
+          <td><input type="number" step="0.5" class="pct-in" value="${c.pHraPct}" onchange="patchRow(${i},'pHraPct',this.value)" /></td>
+          <td><input type="checkbox" ${c.pNpsOn ? 'checked' : ''} onchange="patchRow(${i},'pNpsOn',this.checked)" /></td>
+          <td style="font-weight:700;">${c.pNet}</td>
+          <td>${c.dBasic}</td><td>${c.dDa}</td><td>${c.dHra}</td><td style="color:#b91c1c;">${c.dNps}</td><td style="font-weight:800; color:#1d4ed8;">${c.dNet}</td>
+          <td><button class="btn btn-danger btn-xs" onclick="rows.splice(${i},1); recalcAndRender(); scheduleAutoSave();">✕</button></td>
+        </tr>`).join('') : `<tr><td colspan="21" style="padding:18px; color:var(--muted);">ऊपर Pay Slip PDF चुनें या माह जोड़ें।</td></tr>`;
+      if (!manualFilenameEdited) {
+        const slug = (AE.FORMAT_META[activeFormat] && AE.FORMAT_META[activeFormat].fileSlug) || 'Arrear';
+        document.getElementById('auto-pdf-filename').value = AE.sanitizeFilename(`${profile.name || 'Teacher'}_${slug}`) + '.pdf';
+      }
+      renderPrintPreview();
+    }
+
+    function switchFormat(fmt) {
+      activeFormat = fmt; manualFilenameEdited = false;
+      document.querySelectorAll('.fmt-btn').forEach(b => b.classList.toggle('active', b.id === 'ft-' + fmt));
+      document.getElementById('shapath-opts').classList.toggle('hidden', fmt !== 'shapath');
+      document.getElementById('hra-order-opts').classList.toggle('hidden', fmt !== 'hra_order');
+      renderPriorArrearsPanel(); renderControls(); renderPrintPreview();
+    }
+    function setCfg(k, v) { getCfg()[k] = v; saveFmtStore(); renderControls(); renderPrintPreview(); }
+    function adjP(k, d, mn, mx) { const c = getCfg(); c[k] = Math.min(mx, Math.max(mn, Math.round(((Number(c[k]) || 0) + d) * 10) / 10)); saveFmtStore(); renderControls(); renderPrintPreview(); }
+    function selectStyleZone() {}
+    function toggleMobileFit() { MBHS.mobileFitMode = !MBHS.mobileFitMode; document.getElementById('btn-fit-toggle').textContent = MBHS.mobileFitMode ? '🔍 100% ज़ूम' : '📱 स्क्रीन फ़िट'; AE.fitViewport('#arr-preview'); }
+
+    function renderControls() {
+      const c = getCfg(), isSh = activeFormat === 'shapath', isHra = activeFormat === 'vihit_hra' || activeFormat === 'hra_order';
+      document.getElementById('arr-controls').innerHTML = `
+        <div class="ctrl-group"><span>पेज:</span><select onchange="setCfg('orientation',this.value)"><option value="portrait" ${c.orientation==='portrait'?'selected':''}>Portrait</option><option value="landscape" ${c.orientation==='landscape'?'selected':''}>Landscape</option></select></div>
+        <div class="ctrl-group"><span>NPS:</span><select ${isHra?'disabled':''} onchange="setNpsMode(this.value==='yes')"><option value="no" ${!c.deductNps?'selected':''}>माइनस नहीं</option><option value="yes" ${c.deductNps?'selected':''}>माइनस (-10%)</option></select></div>
+        ${!isHra ? `<div class="ctrl-group"><span>पूर्व एरियर:</span><select onchange="setCfg('prevArrearMode',this.value)"><option value="individual" ${c.prevArrearMode==='individual'?'selected':''}>अलग-अलग</option><option value="combined" ${c.prevArrearMode==='combined'?'selected':''}>संयुक्त</option><option value="off" ${c.prevArrearMode==='off'?'selected':''}>बंद</option></select></div>` : ''}
+        <div class="ctrl-group"><span>बायाँ:</span><button class="btn btn-light btn-sm" onclick="adjP('leftCm',-0.5,0,4)">L-</button><span>${Number(c.leftCm).toFixed(1)}</span><button class="btn btn-light btn-sm" onclick="adjP('leftCm',0.5,0,4)">L+</button></div>
+        <div class="ctrl-group"><span>ऊपर:</span><button class="btn btn-light btn-sm" onclick="adjP('topCm',-0.5,0,${isSh?12:4})">T-</button><span>${Number(c.topCm).toFixed(1)}</span><button class="btn btn-light btn-sm" onclick="adjP('topCm',0.5,0,${isSh?12:4})">T+</button></div>
+        <div class="ctrl-group"><span>फ़ॉन्ट:</span><button class="btn btn-light btn-sm" onclick="adjP('fontSize',-0.5,6,14)">A-</button><span>${c.fontSize}pt</span><button class="btn btn-light btn-sm" onclick="adjP('fontSize',0.5,6,14)">A+</button></div>
+        ${!isSh ? `<div class="ctrl-group"><label><input type="checkbox" ${c.showTeacherSig?'checked':''} onchange="setCfg('showTeacherSig',this.checked)"/> शिक्षक</label><label><input type="checkbox" ${c.showBeoSig?'checked':''} onchange="setCfg('showBeoSig',this.checked)"/> BEO</label><label><input type="checkbox" ${c.showHmSig?'checked':''} onchange="setCfg('showHmSig',this.checked)"/> प्र०अ०</label></div>` : ''}`;
+    }
+
+    function getCtx(fk) {
+      return {
+        cfg: getCfg(fk), teacher: profile, employeeId: profile.employeeId || '', school,
+        activeRows: getActiveRows(), priorArrears,
+        sheetTitle: document.getElementById('arr-sheet-title').value,
+        shapath: {
+          lang: document.getElementById('sh-lang').value, father: profile.fatherName || '', address: profile.address || '',
+          dojCurrent: profile.dojCurrent || profile.dojService || '',
+          from: document.getElementById('sh-from').value, to: document.getElementById('sh-to').value,
+          idPrintOnly: document.getElementById('sh-id-printonly').value.trim(), amtMode: document.getElementById('sh-amt-mode').value
+        }
+      };
+    }
+
+    function renderPrintPreview() {
+      const c = getCfg();
+      AE.applyCssVarsForConfig(c);
+      document.getElementById('b-page-style').textContent = `@page { size: ${c.paper} ${c.orientation}; margin: ${c.topCm}cm ${c.rightCm}cm ${c.bottomCm}cm ${c.leftCm}cm; }`;
+      document.getElementById('arr-preview').innerHTML = AE.buildFormatSheetsHtml(activeFormat, getCtx(activeFormat));
+      AE.fitViewport('#arr-preview');
+    }
+
+    function nativePrint() { AE.fitViewport('#arr-preview', true); window.print(); setTimeout(() => AE.fitViewport('#arr-preview'), 800); }
+    async function exportPdf(action) {
+      if (!window.html2canvas || !window.PDFLib) { alert('PDF लाइब्रेरी लोड हो रही है।'); return; }
+      const btn = document.getElementById(action === 'share' ? 'btn-share-pdf' : 'btn-dl-pdf');
+      const orig = btn.textContent; btn.disabled = true; btn.textContent = '⏳...';
+      try {
+        document.body.classList.add('pdf-capturing'); AE.fitViewport('#arr-preview', true);
+        await new Promise(r => setTimeout(r, 60));
+        const pdfDoc = await PDFLib.PDFDocument.create();
+        await AE.appendDomSheetsToPdfDoc(pdfDoc, Array.from(document.querySelectorAll('#arr-preview .pdf-sheet')));
+        const bytes = await pdfDoc.save();
+        document.body.classList.remove('pdf-capturing'); AE.fitViewport('#arr-preview');
+        let fn = (document.getElementById('auto-pdf-filename').value || 'Arrear').trim();
+        if (!fn.toLowerCase().endsWith('.pdf')) fn += '.pdf';
+        await AE.deliverPdfBytes(bytes, fn, action, profile.name || '');
+      } catch (err) { document.body.classList.remove('pdf-capturing'); AE.fitViewport('#arr-preview'); alert('PDF त्रुटि: ' + (err.message || err)); }
+      finally { btn.disabled = false; btn.textContent = orig; }
+    }
+
+    function openAioModal() {
+      document.getElementById('aio-filename').value = AE.sanitizeFilename(`${profile.name || 'Teacher'}_All_In_One`) + '.pdf';
+      const fmts = ['vihit_da', 'vihit_pdf', 'vihit_hra', 'hra_order', 'vihit_both', 'register', 'full29', 'shapath'];
+      let html = fmts.map(k => `<label class="aio-item"><span><input type="checkbox" class="aio-f" value="${k}" ${(k === activeFormat || k === 'shapath') ? 'checked' : ''} /> ${AE.esc(AE.FORMAT_META[k].label)}</span><span class="badge badge-blue">${getCfg(k).orientation}</span></label>`).join('');
+      if (localPdfFiles.length) {
+        html += `<div style="font-size:0.77rem; font-weight:800; color:#065f46; margin:8px 0 5px;">📎 आपकी लोकल Pay Slip PDF भी अंत में जोड़ें:</div>` +
+          localPdfFiles.map((f, i) => `<label class="aio-item" style="background:#ecfdf5;"><span><input type="checkbox" class="aio-p" value="${i}" checked /> 📄 ${AE.esc(f.name)}</span><span class="badge badge-green">Local</span></label>`).join('');
+      }
+      document.getElementById('aio-checks').innerHTML = html;
+      document.getElementById('aio-prog').classList.add('hidden');
+      document.getElementById('aio-modal').classList.add('open');
+    }
+
+    async function runAio(action) {
+      const selF = Array.from(document.querySelectorAll('.aio-f:checked')).map(x => x.value);
+      const selP = Array.from(document.querySelectorAll('.aio-p:checked')).map(x => Number(x.value));
+      if (!selF.length && !selP.length) return;
+      const prog = document.getElementById('aio-prog'); prog.classList.remove('hidden');
+      const stage = document.getElementById('aio-stage');
+      try {
+        document.body.classList.add('pdf-capturing');
+        const merged = await PDFLib.PDFDocument.create();
+        for (const fk of selF) {
+          prog.textContent = `⏳ ${AE.FORMAT_META[fk].label}...`;
+          stage.innerHTML = AE.buildFormatSheetsHtml(fk, getCtx(fk));
+          const sh = Array.from(stage.querySelectorAll('.pdf-sheet'));
+          sh.forEach(s => AE.applyCssVarsForConfig(getCfg(fk), s));
+          await new Promise(r => setTimeout(r, 60));
+          await AE.appendDomSheetsToPdfDoc(merged, sh);
+        }
+        stage.innerHTML = '';
+        for (const pi of selP) {
+          prog.textContent = '⏳ लोकल Pay Slip PDF जुड़ रही...';
+          const src = await PDFLib.PDFDocument.load(await localPdfFiles[pi].arrayBuffer(), { ignoreEncryption: true });
+          (await merged.copyPages(src, src.getPageIndices())).forEach(pg => merged.addPage(pg));
+        }
+        const out = await merged.save();
+        document.body.classList.remove('pdf-capturing');
+        document.getElementById('aio-modal').classList.remove('open');
+        let fn = (document.getElementById('aio-filename').value || 'All_In_One.pdf').trim();
+        if (!fn.toLowerCase().endsWith('.pdf')) fn += '.pdf';
+        await AE.deliverPdfBytes(out, fn, action, profile.name || '');
+      } catch (err) { document.body.classList.remove('pdf-capturing'); stage.innerHTML = ''; alert('मर्ज त्रुटि: ' + (err.message || err)); }
+    }
+
+    function logoutPublic() { sessionStorage.removeItem(PUB_SESS_KEY); location.reload(); }
+  </script>
+</body>
+</html>

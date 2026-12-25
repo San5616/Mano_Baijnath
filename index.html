@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="app-style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <script src="app-core.js"></script>
   <style>
@@ -324,7 +325,7 @@
       </div>
 
       <!-- ADMIN: STAFF ACCESS & PERMISSIONS CONTROLLER -->
-      <div class="section-card" style="border-left:4px solid #6d28d9;">
+      <div class="section-card master-only-card" id="staff-access-card" style="border-left:4px solid #6d28d9;">
         <div class="section-title" style="margin-bottom:0;">
           <span>🔐 स्टाफ एक्सेस एवं अनुमतियाँ (स्टाफ PIN डालते ही क्या दिखेगा — यहीं से कंट्रोल करें)</span>
           <div style="display:flex; flex-wrap:wrap; gap:6px;">
@@ -399,6 +400,8 @@
         <div class="form-grid">
           <div class="field"><label>विद्यालय का नाम</label><input type="text" id="cfg-school" oninput="updateSettingsFromUI()" /></div>
           <div class="field"><label>संकुल / पंचायत का नाम</label><input type="text" id="cfg-sankul" oninput="updateSettingsFromUI()" /></div>
+          <div class="field"><label>प्रखंड (Block — BEO हस्ताक्षर हेतु)</label><input type="text" id="cfg-block" placeholder="कोईलवर" oninput="updateSettingsFromUI()" /></div>
+          <div class="field"><label>जिला (District — नोटरी व BEO हेतु)</label><input type="text" id="cfg-district" placeholder="भोजपुर" oninput="updateSettingsFromUI()" /></div>
           <div class="field"><label>प्र०अ० का नाम</label><input type="text" id="cfg-hm-name" oninput="updateSettingsFromUI()" /></div>
           <div class="field"><label>प्र०अ० का मो०नं०</label><input type="text" inputmode="numeric" id="cfg-hm-mobile" oninput="updateSettingsFromUI()" /></div>
           <div class="field">
@@ -488,6 +491,151 @@
 
         <!-- CARD VIEW -->
         <div id="dir-cards-container" class="cards-grid hidden"></div>
+      </div>
+
+      <!-- V11: MASTER ADMIN AUTH + CO-ADMIN ACCESS CONTROLLER (MASTER ONLY) -->
+      <div class="section-card master-only-card" id="coadmin-control-card" style="border-left:4px solid #0284c7;">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>👑 Master Auth एवं 🤝 Co-Admin नियंत्रण (अनुमतियाँ व सुरक्षा)</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-blue" id="master-auth-status-badge">PIN मोड</span>
+            <button class="btn btn-primary btn-sm" onclick="toggleSectionBox('coadmin-panel')">⚙️ Co-Admin सेटिंग्स</button>
+          </div>
+        </div>
+        <div id="coadmin-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:12px;">
+          <!-- Quick Master Email Auth Link -->
+          <div id="master-auth-link-box" style="background:#eff6ff; border:1px solid #93c5fd; border-radius:10px; padding:10px; margin-bottom:12px;">
+            <div style="font-size:0.8rem; font-weight:800; color:#1e3a8a; margin-bottom:6px;">🔐 Master Admin ईमेल वेरिफ़िकेशन (Activity Log व बाहरी शिक्षक मॉनिटर के लिए 1-बार साइन-इन)</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <input type="email" id="ma-link-email" class="inline-input" style="flex:1; min-width:170px;" placeholder="Master Admin Email" />
+              <input type="password" id="ma-link-pass" class="inline-input" style="flex:1; min-width:140px;" placeholder="Firebase Auth Password" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-ma-link" onclick="doLinkMasterEmail()">🔓 ईमेल लिंक करें</button>
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-bottom:10px;">
+            <div class="field"><label>Master Admin ईमेल (Rules के अनुसार)</label><input type="email" id="ca-master-email" placeholder="master@gmail.com" onchange="updateCoAdminConfigFromUI()" /></div>
+            <div class="field"><label>Co-Admin का नाम</label><input type="text" id="ca-name" placeholder="Co-Admin Name" onchange="updateCoAdminConfigFromUI()" /></div>
+            <div class="field"><label>Co-Admin ईमेल (Firebase Auth User)</label><input type="email" id="ca-email" placeholder="coadmin@gmail.com" onchange="updateCoAdminConfigFromUI()" /></div>
+            <div class="field" style="justify-content:flex-end;">
+              <label class="perm-item" style="background:#ecfdf5; border-color:#6ee7b7;">
+                <input type="checkbox" id="ca-enabled" onchange="updateCoAdminConfigFromUI()" /> ✅ Co-Admin एक्सेस चालू (अनटिक = Pause)
+              </label>
+            </div>
+          </div>
+
+          <div style="font-size:0.8rem; font-weight:700; color:#0369a1;">Co-Admin को मॉड्यूल-वार अधिकार (उनका हर काम Activity Log में रिकॉर्ड होगा):</div>
+          <div class="perm-grid">
+            <label class="perm-item"><input type="checkbox" id="cap-absentyView" onchange="updateCoAdminConfigFromUI()" /> 📄 अनुपस्थिति देखना (View)</label>
+            <label class="perm-item"><input type="checkbox" id="cap-absentyEdit" onchange="updateCoAdminConfigFromUI()" /> ✏️ अनुपस्थिति एडिट व सॉर्ट</label>
+            <label class="perm-item"><input type="checkbox" id="cap-directoryView" onchange="updateCoAdminConfigFromUI()" /> 👥 शिक्षक सूची देखना</label>
+            <label class="perm-item"><input type="checkbox" id="cap-directoryEdit" onchange="updateCoAdminConfigFromUI()" /> ✏️ शिक्षक प्रोफ़ाइल एडिट</label>
+            <label class="perm-item"><input type="checkbox" id="cap-directoryDelete" onchange="updateCoAdminConfigFromUI()" /> 🗑️ शिक्षक डिलीट अधिकार</label>
+            <label class="perm-item"><input type="checkbox" id="cap-arrearView" onchange="updateCoAdminConfigFromUI()" /> 💰 एरियर देखना</label>
+            <label class="perm-item"><input type="checkbox" id="cap-arrearEdit" onchange="updateCoAdminConfigFromUI()" /> ✏️ एरियर बनाना / सेव / PDF</label>
+            <label class="perm-item"><input type="checkbox" id="cap-printBuilderView" onchange="updateCoAdminConfigFromUI()" /> 🖨️ प्रिंट एवं Excel बिल्डर</label>
+            <label class="perm-item"><input type="checkbox" id="cap-teacherApprovalsView" onchange="updateCoAdminConfigFromUI()" /> 📩 शिक्षक अपडेट देखना</label>
+            <label class="perm-item"><input type="checkbox" id="cap-teacherApprovalsApprove" onchange="updateCoAdminConfigFromUI()" /> ✅ शिक्षक अपडेट Approve करना</label>
+            <label class="perm-item"><input type="checkbox" id="cap-publicMonitorView" onchange="updateCoAdminConfigFromUI()" /> 🌐 बाहरी शिक्षक मॉनिटर देखना</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- V11: SCHOOL TEACHERS SELF-PORTAL (teacher.html) + MODE B APPROVALS -->
+      <div class="section-card" id="teacher-self-card" style="border-left:4px solid #059669;">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>👨‍🏫 स्कूल शिक्षक सेल्फ-पोर्टल (teacher.html) एवं मोड-B अपडेट्स <span class="badge badge-warn" id="self-pending-badge">0 अपडेट</span></span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <a class="btn btn-light btn-sm" href="teacher.html" target="_blank">🔗 teacher.html खोलें</a>
+            <button class="btn btn-exc btn-sm master-only-btn" onclick="MBHS.publishTeacherSelfPortals(true)">🔄 सभी शिक्षकों का सेल्फ-पोर्टल सिंक करें</button>
+            <button class="btn btn-light btn-sm" onclick="toggleSectionBox('teacher-self-panel')">⚙️ खोलें / बंद करें</button>
+          </div>
+        </div>
+        <div id="teacher-self-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:12px;">
+          <div id="self-updates-queue" style="margin-bottom:12px;"></div>
+          <div style="font-size:0.8rem; font-weight:800; color:#065f46; margin-bottom:6px;">🔐 शिक्षक सेल्फ-लॉगिन PIN एवं एक्सेस सूची (डिफ़ॉल्ट: PRAN/ESKS/Mobile के अंतिम 4 अंक → पहले लॉगिन पर बदलाव अनिवार्य):</div>
+          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+              <thead>
+                <tr style="background:#f8fafc; text-align:left;">
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">शिक्षक</th>
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">लॉग-इन (Mobile / ESKS)</th>
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">PIN स्थिति</th>
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">एक्सेस</th>
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">कार्रवाई</th>
+                </tr>
+              </thead>
+              <tbody id="self-teachers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- V11: IMMUTABLE ACTIVITY LOG (MASTER ADMIN ONLY) -->
+      <div class="section-card master-only-card" id="activity-log-card" style="border-left:4px solid #d97706;">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>📜 एक्टिविटी लॉग (Co-Admin व शिक्षक गतिविधियाँ — छेड़छाड़-रोधी) <span class="badge badge-warn" id="act-log-cnt">0</span></span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-light btn-sm" onclick="exportActivityLogsCSV()">📥 लॉग CSV</button>
+            <button class="btn btn-warn btn-sm" onclick="toggleSectionBox('activity-log-panel')">👁️ लॉग देखें / बंद करें</button>
+          </div>
+        </div>
+        <div id="activity-log-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:10px;">
+          <div class="toolbar">
+            <select id="act-filter-role" class="inline-select" style="width:auto;" onchange="renderActivityLogs()">
+              <option value="ALL">सभी उपयोगकर्ता</option>
+              <option value="coadmin">केवल Co-Admin</option>
+              <option value="teacher">केवल स्कूल शिक्षक (Mode B)</option>
+              <option value="admin">केवल Master Admin</option>
+            </select>
+            <input type="text" id="act-search" class="search-box" placeholder="🔍 नाम, मॉड्यूल या कार्य खोजें..." oninput="renderActivityLogs()" />
+          </div>
+          <div style="max-height:320px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.77rem;">
+              <thead>
+                <tr style="background:#fffbeb; text-align:left;">
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">समय</th>
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">किसने किया</th>
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">मॉड्यूल / कार्य</th>
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">शिक्षक / बदलाव</th>
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">Revert</th>
+                </tr>
+              </thead>
+              <tbody id="act-log-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- V11: EXTERNAL BIHAR PUBLIC ARREAR MONITOR (MASTER / PERMITTED CO-ADMIN) -->
+      <div class="section-card" id="public-monitor-card" style="border-left:4px solid #7c3aed;">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>🌐 बाहरी विद्यालय शिक्षक मॉनिटर (bihar-arrear.html) <span class="badge badge-purple" id="pub-users-cnt">0 शिक्षक</span></span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <a class="btn btn-light btn-sm" href="bihar-arrear.html" target="_blank">🔗 पब्लिक लिंक खोलें</a>
+            <button class="btn btn-purple btn-sm" onclick="toggleSectionBox('public-monitor-panel')">👁️ सूची देखें / बंद करें</button>
+          </div>
+        </div>
+        <div id="public-monitor-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:10px;">
+          <div class="toolbar">
+            <input type="text" id="pub-search" class="search-box" placeholder="🔍 नाम, विद्यालय, प्रखंड, जिला, Employee ID या Mobile खोजें..." oninput="renderPublicMonitor()" />
+          </div>
+          <div style="max-height:340px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+              <thead>
+                <tr style="background:#f5f3ff; text-align:left;">
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">शिक्षक / Employee ID</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">विद्यालय / प्रखंड / जिला</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">अवधि</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">Net Arrear (₹)</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">अंतिम अपडेट</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">कार्रवाई</th>
+                </tr>
+              </thead>
+              <tbody id="pub-users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- MONTHLY ARCHIVES CARD -->
@@ -633,6 +781,17 @@
     </div>
   </div>
 
+  <!-- ==================== PUBLIC USER ARREAR DETAIL MODAL ==================== -->
+  <div class="modal-backdrop" id="pub-detail-modal" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h3 id="pub-detail-title">🌐 बाहरी शिक्षक एरियर विवरण</h3>
+        <button class="btn btn-light btn-sm" onclick="document.getElementById('pub-detail-modal').classList.remove('open')">✕ बंद करें</button>
+      </div>
+      <div id="pub-detail-body" style="font-size:0.83rem;"></div>
+    </div>
+  </div>
+
   <!-- ==================== FIRESTORE DUAL-PIN RULES MODAL ==================== -->
   <div class="modal-backdrop" id="rules-modal">
     <div class="modal">
@@ -643,10 +802,24 @@
       <p style="font-size:0.8rem; color:var(--muted); margin:0 0 8px;">
         नीचे दिए गए Rules को Firebase Console → Cloud Firestore → Rules में पेस्ट करें (<strong>YOUR_ADMIN_PIN</strong> और <strong>YOUR_STAFF_PIN</strong> की जगह अपने दोनों PIN लिखकर Publish करें):
       </p>
-      <pre id="rules-code" style="background:#0f172a; color:#e2e8f0; padding:12px; border-radius:10px; font-size:0.77rem; overflow-x:auto; line-height:1.45;">rules_version = '2';
+      <pre id="rules-code" style="background:#0f172a; color:#e2e8f0; padding:12px; border-radius:10px; font-size:0.76rem; overflow-x:auto; line-height:1.45;">rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 1. Admin Private Vault (Full Read/Write)
+    function isMasterAuth() {
+      return request.auth != null &amp;&amp; request.auth.token.email == 'YOUR_MASTER_EMAIL';
+    }
+    function isCoAdminAuth() {
+      return request.auth != null &amp;&amp; request.auth.token.email == 'YOUR_COADMIN_EMAIL';
+    }
+
+    // 1A. Immutable Activity Logs (Co-Admin can ONLY create; Master can read/delete)
+    match /mbhs_absentee/{pin}/activity_logs/{logId} {
+      allow create: if pin == 'YOUR_ADMIN_PIN';
+      allow read, delete: if pin == 'YOUR_ADMIN_PIN' &amp;&amp; (isMasterAuth() || request.auth == null);
+      allow update: if false;
+    }
+
+    // 1B. Admin &amp; Co-Admin Main School Vault
     match /mbhs_absentee/{pin}/{document=**} {
       allow read, write: if pin == 'YOUR_ADMIN_PIN';
     }
@@ -655,16 +828,32 @@ service cloud.firestore {
     match /mbhs_staff/{staffPin}/mirror/data {
       allow read: if staffPin == 'YOUR_STAFF_PIN';
       allow create: if staffPin == 'YOUR_STAFF_PIN'
-        && existsAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce)
-        && getAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce).data.nonce == request.resource.data.syncNonce;
+        &amp;&amp; existsAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce)
+        &amp;&amp; getAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce).data.nonce == request.resource.data.syncNonce;
       allow update: if staffPin == 'YOUR_STAFF_PIN'
-        && (!('syncNonce' in resource.data) || request.resource.data.syncNonce != resource.data.syncNonce)
-        && getAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce).data.nonce == request.resource.data.syncNonce;
+        &amp;&amp; (!('syncNonce' in resource.data) || request.resource.data.syncNonce != resource.data.syncNonce)
+        &amp;&amp; getAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce).data.nonce == request.resource.data.syncNonce;
     }
 
-    // 3. Staff Optional Monthly Draft (Absenty, Remarks, Patrank, Date)
+    // 3. Staff Optional Monthly Draft
     match /mbhs_staff/{staffPin}/draft/monthly {
       allow read, write: if staffPin == 'YOUR_STAFF_PIN';
+    }
+
+    // 4. School Teachers Self-Service Portal (Isolated per teacher — list ONLY for Master/Co-Admin!)
+    match /mbhs_school_self/{teacherId} {
+      allow get, update: if true;
+      allow list, create, delete: if isMasterAuth() || isCoAdminAuth() || request.auth == null;
+    }
+    match /mbhs_school_self_idx/{lookupKey} {
+      allow get, update: if true;
+      allow list, create, delete: if isMasterAuth() || isCoAdminAuth() || request.auth == null;
+    }
+
+    // 5. External Bihar Public Arrear Portal (Individual get/create/update; FULL LIST ONLY for Master/Co-Admin!)
+    match /public_arrear_users/{userKey} {
+      allow get, create, update: if true;
+      allow list, delete: if isMasterAuth() || isCoAdminAuth();
     }
   }
 }</pre>
@@ -684,18 +873,328 @@ service cloud.firestore {
     let editingAltMobile = '';
 
     function onReady() {
+      applyRoleVisibility();
       syncSettingsToUI();
       syncStaffConfigToUI();
+      syncCoAdminConfigToUI();
       setViewMode(viewMode, false);
       renderAll();
     }
 
     function renderAll() {
+      applyRoleVisibility();
       syncSettingsToUI();
       syncStaffConfigToUI();
+      syncCoAdminConfigToUI();
       renderDraftBanner();
       renderDirectory();
+      renderTeacherSelfPanel();
+      renderActivityLogs();
+      renderPublicMonitor();
       renderArchives();
+    }
+
+    function toggleSectionBox(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function applyRoleVisibility() {
+      const isMaster = MBHS.isMasterAdmin();
+      document.querySelectorAll('.master-only-card, .master-only-btn').forEach(el => el.classList.toggle('hidden', !isMaster));
+      const tsCard = document.getElementById('teacher-self-card');
+      if (tsCard) tsCard.classList.toggle('hidden', !(isMaster || MBHS.can('teacherApprovalsView')));
+      const pubCard = document.getElementById('public-monitor-card');
+      if (pubCard) pubCard.classList.toggle('hidden', !(isMaster || MBHS.can('publicMonitorView')));
+      const maBadge = document.getElementById('master-auth-status-badge');
+      const maBox = document.getElementById('master-auth-link-box');
+      if (maBadge) {
+        const linked = MBHS.auth && MBHS.auth.currentUser;
+        maBadge.textContent = linked ? `👑 Auth: ${MBHS.auth.currentUser.email}` : '🔑 केवल PIN मोड (ईमेल लिंक करें)';
+        if (maBox) maBox.classList.toggle('hidden', !!linked);
+      }
+    }
+
+    const CAP_KEYS = ['absentyView','absentyEdit','directoryView','directoryEdit','directoryDelete','arrearView','arrearEdit','printBuilderView','teacherApprovalsView','teacherApprovalsApprove','publicMonitorView'];
+    function syncCoAdminConfigToUI() {
+      const cc = MBHS.state.settings.coAdminConfig || MBHS.DEFAULT_COADMIN_CONFIG;
+      const mEl = document.getElementById('ca-master-email'); if (mEl) mEl.value = cc.masterEmail || '';
+      const nEl = document.getElementById('ca-name'); if (nEl) nEl.value = cc.coAdminName || 'Co-Admin';
+      const eEl = document.getElementById('ca-email'); if (eEl) eEl.value = cc.coAdminEmail || '';
+      const enEl = document.getElementById('ca-enabled'); if (enEl) enEl.checked = !!cc.enabled;
+      CAP_KEYS.forEach(k => { const el = document.getElementById('cap-' + k); if (el) el.checked = !!(cc.permissions && cc.permissions[k]); });
+    }
+    function updateCoAdminConfigFromUI() {
+      if (!MBHS.isMasterAdmin()) return;
+      const cc = MBHS.state.settings.coAdminConfig || (MBHS.state.settings.coAdminConfig = JSON.parse(JSON.stringify(MBHS.DEFAULT_COADMIN_CONFIG)));
+      cc.masterEmail = (document.getElementById('ca-master-email')?.value || '').trim();
+      cc.coAdminName = (document.getElementById('ca-name')?.value || '').trim() || 'Co-Admin';
+      cc.coAdminEmail = (document.getElementById('ca-email')?.value || '').trim();
+      cc.enabled = !!document.getElementById('ca-enabled')?.checked;
+      CAP_KEYS.forEach(k => { const el = document.getElementById('cap-' + k); if (el) cc.permissions[k] = el.checked; });
+      MBHS.saveAdminState(true);
+      MBHS.showToast('💾 Co-Admin सेटिंग्स सेव हो गईं');
+    }
+    async function doLinkMasterEmail() {
+      const em = (document.getElementById('ma-link-email')?.value || '').trim();
+      const pw = document.getElementById('ma-link-pass')?.value || '';
+      if (!em || !pw) { MBHS.showToast('ईमेल और पासवर्ड दोनों भरें'); return; }
+      const btn = document.getElementById('btn-ma-link');
+      btn.disabled = true; btn.textContent = '⏳...';
+      try {
+        const linkedEm = await MBHS.linkMasterEmail(em, pw);
+        applyRoleVisibility();
+        MBHS.showToast(`✅ Master Auth लिंक हो गया: ${linkedEm}`);
+      } catch (err) {
+        alert('ईमेल लिंक विफल: ' + (err.message || err));
+      } finally { btn.disabled = false; btn.textContent = '🔓 ईमेल लिंक करें'; }
+    }
+
+    /* ===== SCHOOL TEACHERS SELF-PORTAL & MODE B APPROVALS ===== */
+    function renderTeacherSelfPanel() {
+      const selfDocs = MBHS.state.teacherSelfDocs || [];
+      const selfMap = new Map(selfDocs.map(d => [d.id, d]));
+      const activeT = MBHS.getMasterTeachers().filter(t => t.pdfTarget !== 'TRANSFERRED');
+
+      // 1. Mode B Updates Queue (autoFillPatch + pendingApproval + teacher-saved arrear)
+      const updates = [];
+      selfDocs.forEach(sd => {
+        const hasAuto = sd.autoFillPatch && Object.keys(sd.autoFillPatch.fields || {}).length > 0;
+        const hasPend = sd.pendingApproval && Object.keys(sd.pendingApproval.fields || {}).length > 0;
+        const hasNewDocs = sd.autoFillPatch && Array.isArray(sd.autoFillPatch.newDocs) && sd.autoFillPatch.newDocs.length > 0;
+        const hasArr = sd.arrearUpdatedByTeacher && sd.arrearData;
+        if (hasAuto || hasPend || hasNewDocs || hasArr) updates.push({ sd, hasAuto, hasPend, hasNewDocs, hasArr });
+      });
+      const badge = document.getElementById('self-pending-badge');
+      if (badge) badge.textContent = `${updates.length} अपडेट`;
+
+      const qBox = document.getElementById('self-updates-queue');
+      if (qBox) {
+        if (!updates.length) {
+          qBox.innerHTML = `<div style="font-size:0.78rem; color:var(--muted); background:#f8fafc; padding:8px 10px; border-radius:8px;">अभी किसी शिक्षक का पेंडिंग या नया सेल्फ-अपडेट नहीं है।</div>`;
+        } else {
+          const canApp = MBHS.isMasterAdmin() || MBHS.can('teacherApprovalsApprove');
+          qBox.innerHTML = `<div style="font-size:0.8rem; font-weight:800; color:#92400e; margin-bottom:6px;">📩 शिक्षकों द्वारा भेजे गए अपडेट्स (Mode B: खाली फ़ील्ड ऑटो-फ़िल + भरे फ़ील्ड Approval):</div>` +
+            updates.map(({ sd, hasAuto, hasPend, hasNewDocs, hasArr }) => {
+              const tName = sd.profile?.name || sd.id;
+              const autoLines = hasAuto ? Object.entries(sd.autoFillPatch.fields).map(([k, v]) => `<span class="badge badge-green">नया ${MBHS.esc(k)}: ${MBHS.esc(v)}</span>`).join(' ') : '';
+              const docLines = hasNewDocs ? sd.autoFillPatch.newDocs.map(d => `<span class="badge badge-blue">📎 PDF: ${MBHS.esc(d.name)}</span>`).join(' ') : '';
+              const pendLines = hasPend ? Object.entries(sd.pendingApproval.fields).map(([k, v]) => `<span class="badge badge-warn">बदलाव ${MBHS.esc(k)}: ${MBHS.esc(v.oldVal || '—')} → ${MBHS.esc(v.newVal)}</span>`).join(' ') : '';
+              const arrLine = hasArr ? `<span class="badge badge-purple">💰 नया एरियर (Net ₹${sd.arrearData.summary?.netArrear ?? 0})</span>` : '';
+              return `
+                <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:9px; padding:9px 11px; margin-bottom:7px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:5px;">
+                    <strong>👨‍🏫 ${MBHS.esc(tName)}</strong>
+                    ${canApp ? `<div style="display:flex; gap:5px;">
+                      <button class="btn btn-exc btn-xs" onclick="approveTeacherSelfUpdate('${MBHS.esc(sd.id)}')">✅ मास्टर में मर्ज करें</button>
+                      <button class="btn btn-danger btn-xs" onclick="rejectTeacherSelfUpdate('${MBHS.esc(sd.id)}')">✕ अस्वीकार</button>
+                    </div>` : ''}
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:5px;">${autoLines} ${docLines} ${pendLines} ${arrLine}</div>
+                </div>`;
+            }).join('');
+        }
+      }
+
+      // 2. Per-Teacher Self-Login PIN & Access Table
+      const tb = document.getElementById('self-teachers-tbody');
+      if (tb) {
+        tb.innerHTML = activeT.map(t => {
+          const sd = selfMap.get(t.id);
+          const defObj = MBHS.getDefaultTeacherPin(t);
+          const status = !sd ? '<span class="badge badge-warn">सिंक नहीं</span>' : (sd.pinChanged ? '<span class="badge badge-green">कस्टम PIN सेट</span>' : `<span class="badge badge-blue">डिफ़ॉल्ट (${MBHS.esc(defObj.hint)})</span>`);
+          const en = sd ? (sd.enabled !== false) : true;
+          return `
+            <tr>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0; font-weight:700;">${MBHS.esc(t.name)}</td>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(t.mobile || '—')} / ${MBHS.esc(t.teacherId || '—')}</td>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${status}</td>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${en ? '🟢 चालू' : '🔴 बंद'}</td>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0; display:flex; gap:4px; flex-wrap:wrap;">
+                ${MBHS.isMasterAdmin() ? `<button class="btn btn-light btn-xs" onclick="adminResetTeacherPin('${MBHS.esc(t.id)}')">🔄 PIN रीसेट</button><button class="btn btn-light btn-xs" onclick="adminToggleTeacherSelf('${MBHS.esc(t.id)}', ${!en})">${en ? '🚫 बंद' : '✅ चालू'}</button>` : '—'}
+              </td>
+            </tr>`;
+        }).join('');
+      }
+    }
+
+    async function approveTeacherSelfUpdate(tid) {
+      if (!(MBHS.isMasterAdmin() || MBHS.can('teacherApprovalsApprove'))) return;
+      const sd = (MBHS.state.teacherSelfDocs || []).find(x => x.id === tid);
+      const t = MBHS.state.teachers.find(x => x.id === tid);
+      if (!sd || !t) return;
+      MBHS.pushUndo(`शिक्षक अपडेट मर्ज: ${t.name}`);
+      const changedLogs = [];
+      if (sd.autoFillPatch && sd.autoFillPatch.fields) {
+        Object.entries(sd.autoFillPatch.fields).forEach(([k, v]) => {
+          if (v !== undefined && v !== '') {
+            changedLogs.push({ field: k, oldVal: t[k] || '', newVal: v });
+            t[k] = v;
+          }
+        });
+      }
+      if (sd.autoFillPatch && Array.isArray(sd.autoFillPatch.newDocs)) {
+        if (!Array.isArray(t.documents)) t.documents = [];
+        sd.autoFillPatch.newDocs.forEach(d => {
+          if (d && d.url && !t.documents.some(x => x.url === d.url)) t.documents.push(d);
+        });
+      }
+      if (sd.pendingApproval && sd.pendingApproval.fields) {
+        Object.entries(sd.pendingApproval.fields).forEach(([k, obj]) => {
+          if (obj && obj.newVal !== undefined) {
+            changedLogs.push({ field: k, oldVal: t[k] || '', newVal: obj.newVal });
+            t[k] = obj.newVal;
+          }
+        });
+      }
+      MBHS.saveAdminState(true);
+      if (sd.arrearUpdatedByTeacher && sd.arrearData) {
+        await MBHS.adminArrearsCol().doc(tid).set({ ...sd.arrearData, teacherId: tid, teacherName: t.name, savedAt: Date.now() });
+      }
+      await MBHS.teacherSelfCol().doc(tid).set({ autoFillPatch: null, pendingApproval: null, arrearUpdatedByTeacher: false, profile: { ...sd.profile, ...t } }, { merge: true });
+      for (const cl of changedLogs) {
+        MBHS.logActivity({ actorRole: 'teacher', actorName: t.name, module: 'teacher-self', action: `Mode-B मर्ज (${cl.field})`, targetId: t.id, targetName: t.name, field: cl.field, oldVal: cl.oldVal, newVal: cl.newVal, revertable: true });
+      }
+      renderDirectory(); renderTeacherSelfPanel();
+      MBHS.showToast(`✅ ${t.name} का अपडेट मास्टर रिकॉर्ड में मर्ज हो गया!`);
+    }
+
+    async function rejectTeacherSelfUpdate(tid) {
+      if (!(MBHS.isMasterAdmin() || MBHS.can('teacherApprovalsApprove'))) return;
+      if (!confirm('इस शिक्षक के पेंडिंग अपडेट को अस्वीकार करें?')) return;
+      await MBHS.teacherSelfCol().doc(tid).set({ autoFillPatch: null, pendingApproval: null, arrearUpdatedByTeacher: false }, { merge: true });
+      MBHS.showToast('✕ पेंडिंग अपडेट हटा दिया गया');
+    }
+
+    function adminResetTeacherPin(tid) {
+      const t = MBHS.state.teachers.find(x => x.id === tid);
+      if (t && confirm(`${t.name} का सेल्फ-पोर्टल PIN डिफ़ॉल्ट पर रीसेट करें?`)) MBHS.resetTeacherSelfPin(t);
+    }
+    function adminToggleTeacherSelf(tid, flag) {
+      const t = MBHS.state.teachers.find(x => x.id === tid);
+      if (t) MBHS.toggleTeacherSelfAccess(t, flag);
+    }
+
+    /* ===== IMMUTABLE ACTIVITY LOG RENDERER & 1-CLICK REVERT ===== */
+    function renderActivityLogs() {
+      const logs = MBHS.state.activityLogs || [];
+      const cntEl = document.getElementById('act-log-cnt'); if (cntEl) cntEl.textContent = logs.length;
+      const tb = document.getElementById('act-log-tbody'); if (!tb) return;
+      const roleF = document.getElementById('act-filter-role')?.value || 'ALL';
+      const q = (document.getElementById('act-search')?.value || '').trim().toLowerCase();
+      const filtered = logs.filter(l => {
+        if (roleF !== 'ALL' && l.actorRole !== roleF) return false;
+        if (q && !`${l.actorName} ${l.module} ${l.action} ${l.targetName} ${l.field} ${l.newVal}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (!filtered.length) {
+        tb.innerHTML = `<tr><td colspan="5" style="padding:14px; text-align:center; color:var(--muted);">कोई एक्टिविटी लॉग नहीं मिला।</td></tr>`;
+        return;
+      }
+      tb.innerHTML = filtered.map(l => {
+        const dt = l.createdAt ? new Date(l.createdAt).toLocaleString('hi-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+        const roleTag = l.actorRole === 'coadmin' ? '🤝 Co-Admin' : (l.actorRole === 'teacher' ? '👨‍🏫 शिक्षक' : '👑 Master');
+        const detail = [l.targetName, l.field ? `${l.field}: ${l.oldVal || '—'} → ${l.newVal}` : ''].filter(Boolean).join(' • ');
+        const revBtn = (MBHS.isMasterAdmin() && l.revertable && l.targetId && l.field)
+          ? `<button class="btn btn-warn btn-xs" onclick="revertActivityLog('${MBHS.esc(l.id)}')">↩️ Revert</button>` : '—';
+        return `<tr>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0; white-space:nowrap;">${MBHS.esc(dt)}</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;"><strong>${roleTag}</strong><div style="font-size:0.68rem; color:#64748b;">${MBHS.esc(l.actorName || '')}</div></td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(l.action || '')} <span class="badge badge-blue">${MBHS.esc(l.module || '')}</span></td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(detail || '—')}</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${revBtn}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function revertActivityLog(logId) {
+      if (!MBHS.isMasterAdmin()) return;
+      const l = (MBHS.state.activityLogs || []).find(x => x.id === logId);
+      if (!l || !l.targetId || !l.field) return;
+      const t = MBHS.state.teachers.find(x => x.id === l.targetId);
+      if (!t) { MBHS.showToast('यह शिक्षक अब सूची में नहीं है'); return; }
+      if (!confirm(`${t.name} का "${l.field}" वापस "${l.oldVal || 'खाली'}" करें?`)) return;
+      MBHS.pushUndo(`Revert ${t.name} (${l.field})`);
+      const curVal = t[l.field] || '';
+      t[l.field] = l.oldVal || '';
+      MBHS.saveAdminState(true);
+      MBHS.logActivity({ module: 'index', action: `लॉग से Revert (${l.field})`, targetId: t.id, targetName: t.name, field: l.field, oldVal: curVal, newVal: t[l.field], revertable: false });
+      renderDirectory();
+      MBHS.showToast(`↩️ ${t.name} का ${l.field} वापस पुराना मान सेट हो गया`);
+    }
+
+    function exportActivityLogsCSV() {
+      const logs = MBHS.state.activityLogs || [];
+      const hdr = ['Time', 'Role', 'Actor', 'Email', 'Module', 'Action', 'Teacher', 'Field', 'Old_Value', 'New_Value'];
+      const rows = logs.map(l => [l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN') : '', l.actorRole, l.actorName, l.actorEmail, l.module, l.action, l.targetName, l.field, l.oldVal, l.newVal]);
+      const lines = [hdr, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      MBHS.downloadBlob(new Blob(['﻿' + lines.join('
+')], { type: 'text/csv;charset=utf-8;' }), 'MBHS_Activity_Logs.csv');
+      MBHS.showToast('📥 Activity Log CSV डाउनलोड हो गया');
+    }
+
+    /* ===== EXTERNAL BIHAR PUBLIC ARREAR MONITOR ===== */
+    function renderPublicMonitor() {
+      const users = MBHS.state.publicUsers || [];
+      const cntEl = document.getElementById('pub-users-cnt'); if (cntEl) cntEl.textContent = `${users.length} शिक्षक`;
+      const tb = document.getElementById('pub-users-tbody'); if (!tb) return;
+      const q = (document.getElementById('pub-search')?.value || '').trim().toLowerCase();
+      const list = users.filter(u => {
+        if (!q) return true;
+        const p = u.profile || {}, sc = u.school || {};
+        return `${p.name || ''} ${p.employeeId || ''} ${p.mobile || ''} ${sc.schoolName || ''} ${sc.blockName || ''} ${sc.districtName || ''}`.toLowerCase().includes(q);
+      });
+      if (!list.length) {
+        const hint = !(MBHS.auth && MBHS.auth.currentUser) ? 'बाहरी शिक्षकों की सूची देखने के लिए ऊपर Master Auth ईमेल से साइन-इन करें।' : 'अभी कोई बाहरी शिक्षक रिकॉर्ड नहीं है।';
+        tb.innerHTML = `<tr><td colspan="6" style="padding:14px; text-align:center; color:var(--muted);">${hint}</td></tr>`;
+        return;
+      }
+      tb.innerHTML = list.map(u => {
+        const p = u.profile || {}, sc = u.school || {}, sm = u.summary || {};
+        const dt = u.updatedAt ? new Date(u.updatedAt).toLocaleString('hi-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+        return `<tr>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;"><strong>${MBHS.esc(p.name || '—')}</strong><div style="font-size:0.7rem; color:#64748b;">Emp: ${MBHS.esc(p.employeeId || '—')} • Mob: ${MBHS.esc(p.mobile || '—')}</div></td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(sc.schoolName || '—')}<div style="font-size:0.7rem; color:#64748b;">${MBHS.esc(sc.blockName || '')}, ${MBHS.esc(sc.districtName || '')}</div></td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(u.period || '—')} (${(u.rows || []).length} माह)</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0; font-weight:800; color:#047857;">₹${sm.netArrear ?? 0}</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0; white-space:nowrap;">${MBHS.esc(dt)}</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0; display:flex; gap:4px;">
+            <button class="btn btn-primary btn-xs" onclick="openPublicUserDetail('${MBHS.esc(u.id)}')">👁️ देखें</button>
+            ${MBHS.isMasterAdmin() ? `<button class="btn btn-danger btn-xs" onclick="deletePublicUser('${MBHS.esc(u.id)}')">🗑️</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openPublicUserDetail(uid) {
+      const u = (MBHS.state.publicUsers || []).find(x => x.id === uid);
+      if (!u) return;
+      const p = u.profile || {}, sc = u.school || {}, sm = u.summary || {};
+      document.getElementById('pub-detail-title').textContent = `🌐 ${p.name || 'शिक्षक'} — एरियर विवरण`;
+      document.getElementById('pub-detail-body').innerHTML = `
+        <div class="form-grid" style="background:#f8fafc; padding:10px; border-radius:9px; margin-bottom:10px;">
+          <div><strong>नाम:</strong> ${MBHS.esc(p.name || '—')}</div>
+          <div><strong>Employee ID:</strong> ${MBHS.esc(p.employeeId || '—')}</div>
+          <div><strong>PRAN:</strong> ${MBHS.esc(p.pran || '—')}</div>
+          <div><strong>मोबाइल:</strong> ${MBHS.esc(p.mobile || '—')}</div>
+          <div><strong>विद्यालय:</strong> ${MBHS.esc(sc.schoolName || '—')}</div>
+          <div><strong>प्रखंड / जिला:</strong> ${MBHS.esc(sc.blockName || '—')} / ${MBHS.esc(sc.districtName || '—')}</div>
+          <div><strong>Basic / DA / HRA Arrear:</strong> ₹${sm.basicArrear ?? 0} / ₹${sm.daArrear ?? 0} / ₹${sm.hraArrear ?? 0}</div>
+          <div><strong>Net Arrear:</strong> <strong style="color:#047857;">₹${sm.netArrear ?? 0}</strong></div>
+        </div>
+        <div style="overflow-x:auto; max-height:260px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.75rem; text-align:center;">
+            <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1; padding:4px;">माह</th><th style="border:1px solid #cbd5e1; padding:4px;">Rec Basic</th><th style="border:1px solid #cbd5e1; padding:4px;">Rec DA</th><th style="border:1px solid #cbd5e1; padding:4px;">Rec HRA</th><th style="border:1px solid #cbd5e1; padding:4px;">Pay Basic</th><th style="border:1px solid #cbd5e1; padding:4px;">Pay DA%</th><th style="border:1px solid #cbd5e1; padding:4px;">Pay HRA%</th></tr></thead>
+            <tbody>${(u.rows || []).map(r => `<tr><td style="border:1px solid #e2e8f0; padding:3px;">${MBHS.esc(r.label)}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.rBasic}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.rDa}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.rHra}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.pBasic}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.pDaPct}%</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.pHraPct}%</td></tr>`).join('')}</tbody>
+          </table>
+        </div>`;
+      document.getElementById('pub-detail-modal').classList.add('open');
+    }
+
+    async function deletePublicUser(uid) {
+      if (!MBHS.isMasterAdmin() || !confirm('इस बाहरी शिक्षक का क्लाउड रिकॉर्ड हमेशा के लिए डिलीट करें?')) return;
+      await MBHS.publicArrearCol().doc(uid).delete();
+      MBHS.showToast('🗑️ बाहरी रिकॉर्ड डिलीट हो गया');
     }
 
     /* ===== STAFF DRAFT BANNER ===== */
@@ -804,6 +1303,8 @@ service cloud.firestore {
       const s = MBHS.state.settings;
       document.getElementById('cfg-school').value = s.schoolName || '';
       document.getElementById('cfg-sankul').value = s.sankulName || '';
+      if (document.getElementById('cfg-block')) document.getElementById('cfg-block').value = s.blockName || 'कोईलवर';
+      if (document.getElementById('cfg-district')) document.getElementById('cfg-district').value = s.districtName || 'भोजपुर';
       document.getElementById('cfg-hm-name').value = s.hmName || '';
       document.getElementById('cfg-hm-mobile').value = s.hmMobile || '';
       document.getElementById('cfg-year').value = s.year || '';
@@ -836,6 +1337,8 @@ service cloud.firestore {
       const s = MBHS.state.settings;
       s.schoolName = document.getElementById('cfg-school').value;
       s.sankulName = document.getElementById('cfg-sankul').value;
+      if (document.getElementById('cfg-block')) s.blockName = document.getElementById('cfg-block').value;
+      if (document.getElementById('cfg-district')) s.districtName = document.getElementById('cfg-district').value;
       s.hmName = document.getElementById('cfg-hm-name').value;
       s.hmMobile = document.getElementById('cfg-hm-mobile').value;
       s.month = document.getElementById('cfg-month-custom').value;
@@ -1099,7 +1602,9 @@ service cloud.firestore {
       const t = MBHS.state.teachers.find(x => x.id === id);
       if (!t || MBHS.isFieldLocked(t, field)) return;
       MBHS.pushUndo(`${t.name} (${field})`);
+      const _oldV = t[field] || '';
       t[field] = String(val ?? '').trim();
+      MBHS.logActivity({ module: 'index', action: `फ़ील्ड एडिट (${field})`, targetId: t.id, targetName: t.name, field, oldVal: _oldV, newVal: t[field], revertable: true });
       if (field === 'basicPay' && t.basicPay) {
         const p = parseFloat(t.hraPct) || 10;
         t.hra = String(Math.round(Number(t.basicPay) * p / 100));
@@ -1112,7 +1617,9 @@ service cloud.firestore {
       const t = MBHS.state.teachers.find(x => x.id === id);
       if (!t || MBHS.isFieldLocked(t, field)) return;
       MBHS.pushUndo(`${t.name} (${field})`);
+      const _oldV = t[field] || '';
       t[field] = MBHS.fromISODate(isoVal);
+      MBHS.logActivity({ module: 'index', action: `तिथि एडिट (${field})`, targetId: t.id, targetName: t.name, field, oldVal: _oldV, newVal: t[field], revertable: true });
       MBHS.saveAdminState();
       renderDirectory();
     }
@@ -1371,7 +1878,7 @@ service cloud.firestore {
         document.getElementById('m-retirementDate').value = MBHS.toISODate(t.retirementDate);
         modalPhotoUrl = t.photoUrl || '';
         modalDocs = JSON.parse(JSON.stringify(t.documents || []));
-        document.getElementById('m-delete-btn').style.display = 'inline-flex';
+        document.getElementById('m-delete-btn').style.display = MBHS.can('directoryDelete') ? 'inline-flex' : 'none';
         if (t.altMobile) {
           editingAltMobile = t.altMobile;
           document.getElementById('m-altmob-wrap').style.display = 'flex';
@@ -1532,10 +2039,12 @@ service cloud.firestore {
       MBHS.saveAdminState(true);
       closeModal();
       renderDirectory();
+      MBHS.logActivity({ module: 'index', action: id ? 'प्रोफ़ाइल एडिट सेव' : 'नया शिक्षक जोड़ा', targetId: id || '', targetName: name });
       MBHS.showToast(`💾 ${name} सेव हो गया`);
     }
 
     function deleteTeacherFromModal() {
+      if (!MBHS.can('directoryDelete')) { MBHS.showToast('🚫 Co-Admin को डिलीट करने की अनुमति नहीं है'); return; }
       const id = document.getElementById('m-id').value;
       const t = MBHS.state.teachers.find(x => x.id === id);
       if (!t || !confirm(`"${t.name}" को हमेशा के लिए हटाएँ?`)) return;

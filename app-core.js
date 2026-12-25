@@ -1,4 +1,4 @@
-/* ===== MBHS KULHARIA — SHARED CORE ENGINE (ZERO-DATA, DUAL-PIN, FIRESTORE + CLOUDINARY) ===== */
+/* ===== MBHS KULHARIA — SHARED CORE ENGINE v11 (MASTER/CO-ADMIN AUTH, STAFF MIRROR, TEACHER SELF-PORTAL, MOBILE AUTO-FIT) ===== */
 (function (global) {
   'use strict';
 
@@ -22,6 +22,7 @@
   }
   const db = firebase.firestore();
   db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  const auth = (typeof firebase.auth === 'function') ? firebase.auth() : null;
 
   const SESSION_KEY = 'mbhs_session_v4';
   const REMEMBER_KEY = 'mbhs_remember_v4';
@@ -66,9 +67,31 @@
     }
   };
 
+  const DEFAULT_COADMIN_CONFIG = {
+    masterEmail: '',
+    coAdminEmail: '',
+    coAdminName: 'Co-Admin',
+    enabled: false,
+    permissions: {
+      absentyView: true,
+      absentyEdit: true,
+      directoryView: true,
+      directoryEdit: false,
+      directoryDelete: false,
+      arrearView: true,
+      arrearEdit: true,
+      printBuilderView: true,
+      teacherApprovalsView: true,
+      teacherApprovalsApprove: false,
+      publicMonitorView: false
+    }
+  };
+
   const DEFAULT_SETTINGS = {
     schoolName: 'मानो बैजनाथ +2 उच्च विद्यालय, कुल्हड़िया',
     sankulName: 'CRC MANO BAIJNATH HIGH (+2) SCHOOL KULHARIA',
+    blockName: 'कोईलवर',
+    districtName: 'भोजपुर',
     hmName: 'Manoj Kumar Mishra',
     hmMobile: '7654330876',
     month: 'दिसम्बर',
@@ -94,17 +117,25 @@
     orderExc: [],
     customFields: [],
     hraOrderPresets: [],
-    staffConfig: JSON.parse(JSON.stringify(DEFAULT_STAFF_CONFIG))
+    arrearFormatSettings: {},
+    arrearLayoutPresets: [],
+    staffConfig: JSON.parse(JSON.stringify(DEFAULT_STAFF_CONFIG)),
+    coAdminConfig: JSON.parse(JSON.stringify(DEFAULT_COADMIN_CONFIG))
   };
 
   const MBHS = {
+    FIREBASE_CONFIG,
     db,
+    auth,
     CLOUDINARY,
     CLIENT_ID,
     DEFAULT_SETTINGS,
     DEFAULT_STAFF_CONFIG,
-    role: null,        // 'admin' | 'staff'
+    DEFAULT_COADMIN_CONFIG,
+    role: null,
     pin: '',
+    actorEmail: '',
+    actorName: '',
     activePage: '',
     staffPreviewMode: false,
     isApplyingRemote: false,
@@ -114,6 +145,7 @@
     undoStack: [],
     redoStack: [],
     onUpdateCb: null,
+    mobileFitMode: true,
     state: {
       settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
       teachers: [],
@@ -121,6 +153,9 @@
       archives: [],
       reports: [],
       arrears: {},
+      activityLogs: [],
+      teacherSelfDocs: [],
+      publicUsers: [],
       staffDraft: null,
       staffPermissions: JSON.parse(JSON.stringify(DEFAULT_STAFF_CONFIG.permissions)),
       staffVisibleFields: JSON.parse(JSON.stringify(DEFAULT_STAFF_CONFIG.visibleFields))
@@ -161,6 +196,32 @@
     return y * 10000 + Number(m[2]) * 100 + Number(m[1]);
   };
 
+  MBHS.hashPin = async function (salt, pin) {
+    const raw = `${String(salt || '').trim().toUpperCase()}::${String(pin || '').trim()}`;
+    if (global.crypto && global.crypto.subtle) {
+      const enc = new TextEncoder().encode(raw);
+      const buf = await global.crypto.subtle.digest('SHA-256', enc);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h = 2166136261;
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'fb_' + (h >>> 0).toString(16).padStart(8, '0');
+  };
+
+  MBHS.getDefaultTeacherPin = function (t) {
+    const digits = s => String(s || '').replace(/\D/g, '');
+    const pranD = digits(t && t.pran);
+    if (pranD.length >= 4) return { pin: pranD.slice(-4), hint: 'PRAN के अंतिम 4 अंक' };
+    const esksD = digits(t && t.teacherId);
+    if (esksD.length >= 4) return { pin: esksD.slice(-4), hint: 'ESKS / Teacher ID के अंतिम 4 अंक' };
+    const mobD = digits(t && t.mobile);
+    if (mobD.length >= 4) return { pin: mobD.slice(-4), hint: 'Mobile नंबर के अंतिम 4 अंक' };
+    return { pin: '1234', hint: 'डिफ़ॉल्ट 1234' };
+  };
+
   MBHS.showToast = function (msg) {
     let el = document.getElementById('toast');
     if (!el) {
@@ -172,7 +233,7 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove('show'), 2700);
+    el._t = setTimeout(() => el.classList.remove('show'), 2900);
   };
 
   MBHS.setSyncPill = function (mode, text) {
@@ -191,7 +252,6 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
   };
 
-  /* ===== INDIAN NUMBER TO WORDS (ENGLISH) ===== */
   MBHS.numberToWords = function (num) {
     const n = Math.round(Math.abs(Number(num) || 0));
     if (n === 0) return 'Zero Only';
@@ -219,12 +279,84 @@
     return (num < 0 ? 'Minus ' : '') + out.trim() + ' Only';
   };
 
-  /* ===== LOCK & SMART AUTO-CLEAR ALERTS ===== */
+  /* ===== MOBILE AUTO-FIT PRINT PREVIEW SCALER ===== */
+  MBHS.fitSheetsToViewport = function (containerOrSel, force100) {
+    const vp = typeof containerOrSel === 'string'
+      ? document.querySelector(containerOrSel)
+      : (containerOrSel || document.querySelector('.sheets-viewport'));
+    if (!vp) return;
+    const wantFit = force100 !== undefined ? !force100 : MBHS.mobileFitMode;
+
+    const directSheets = Array.from(vp.children).filter(el => el.classList && el.classList.contains('pdf-sheet'));
+    directSheets.forEach(sh => {
+      const wrap = document.createElement('div');
+      wrap.className = 'sheet-scale-wrap';
+      sh.parentNode.insertBefore(wrap, sh);
+      wrap.appendChild(sh);
+    });
+
+    const wraps = Array.from(vp.querySelectorAll(':scope > .sheet-scale-wrap'));
+    const availW = Math.max(260, (vp.clientWidth || window.innerWidth) - 10);
+    let anyScaled = false;
+
+    wraps.forEach(wrap => {
+      const sh = wrap.querySelector('.pdf-sheet');
+      if (!sh) return;
+      sh.style.transform = 'none';
+      wrap.style.height = 'auto';
+      if (!wantFit || document.body.classList.contains('pdf-capturing')) return;
+
+      const sheetW = sh.offsetWidth;
+      const sheetH = sh.offsetHeight;
+      if (sheetW > availW + 4) {
+        const scale = Math.max(0.24, Math.min(1, availW / sheetW));
+        sh.style.transform = `scale(${scale.toFixed(4)})`;
+        wrap.style.height = Math.ceil(sheetH * scale) + 'px';
+        anyScaled = true;
+      }
+    });
+    vp.classList.toggle('fit-mobile-active', anyScaled);
+  };
+
+  global.addEventListener('resize', () => {
+    clearTimeout(MBHS._fitT);
+    MBHS._fitT = setTimeout(() => {
+      document.querySelectorAll('.sheets-viewport').forEach(vp => MBHS.fitSheetsToViewport(vp));
+    }, 120);
+  });
+
+  global.addEventListener('beforeprint', () => {
+    document.querySelectorAll('.sheets-viewport').forEach(vp => MBHS.fitSheetsToViewport(vp, true));
+  });
+  global.addEventListener('afterprint', () => {
+    setTimeout(() => {
+      document.querySelectorAll('.sheets-viewport').forEach(vp => MBHS.fitSheetsToViewport(vp));
+    }, 150);
+  });
+
+  /* ===== ROLE & PERMISSIONS ===== */
+  MBHS.isMasterAdmin = function () { return MBHS.role === 'admin'; };
+  MBHS.isAdminOrCoAdmin = function () { return MBHS.role === 'admin' || MBHS.role === 'coadmin'; };
+
+  MBHS.can = function (permKey) {
+    if (MBHS.role === 'admin') return true;
+    if (MBHS.role === 'coadmin') {
+      const cc = MBHS.state.settings.coAdminConfig || DEFAULT_COADMIN_CONFIG;
+      if (!cc.enabled) return false;
+      return !!(cc.permissions && cc.permissions[permKey]);
+    }
+    return false;
+  };
+
   MBHS.isFieldLocked = function (teacher, field) {
     if (MBHS.role === 'staff') {
       const allowAbs = MBHS.state.staffPermissions && MBHS.state.staffPermissions.allowStaffEditAbsenty;
       if (allowAbs && (field === 'absenty' || field === 'remarks')) return false;
       return true;
+    }
+    if (MBHS.role === 'coadmin') {
+      if (field === 'absenty' || field === 'remarks') return !MBHS.can('absentyEdit');
+      if (!MBHS.can('directoryEdit')) return true;
     }
     const ml = MBHS.state.settings.masterLock || 'OFF';
     if (ml === 'FULL') return true;
@@ -243,37 +375,28 @@
     const alerts = [];
     const missing = [];
     if (!t.teacherClass) missing.push('Class');
-    if (!t.teacherId) missing.push('Teacher ID');
+    if (!t.teacherId) missing.push('ESKS ID');
     if (!t.pran) missing.push('PRAN');
     if (!t.dojService) missing.push('DOJ Service');
     if (!t.basicPay) missing.push('Basic Pay');
-    if (missing.length) {
-      alerts.push({ type: 'missing', text: 'खाली फ़ील्ड: ' + missing.join(', '), dismissible: false });
-    }
-    // Check Basic vs HRA consistency only if user hasn't dismissed note
+    if (missing.length) alerts.push({ type: 'missing', text: 'खाली फ़ील्ड: ' + missing.join(', '), dismissible: false });
     if (t.note && !t.noteDismissed) {
-      // Auto-suppress obsolete "नया जुड़ा" note once fields are complete!
       const isNewNote = t.note.includes('नया जुड़ा') || t.note.includes('नए Excel से जुड़ा');
-      if (!isNewNote || missing.length > 0) {
-        alerts.push({ type: 'note', text: t.note, dismissible: true });
-      }
+      if (!isNewNote || missing.length > 0) alerts.push({ type: 'note', text: t.note, dismissible: true });
     }
     return alerts;
   };
 
-  /* ===== INDEPENDENT ORDERING (MASTER A-Z, BPSC, EXC) ===== */
+  /* ===== ORDERING ===== */
   MBHS.ensureOrderArrays = function () {
     const s = MBHS.state.settings;
     if (!Array.isArray(s.orderBpsc)) s.orderBpsc = [];
     if (!Array.isArray(s.orderExc)) s.orderExc = [];
-
     const bpscIds = MBHS.state.teachers.filter(t => t.pdfTarget === 'BPSC').map(t => t.id);
     const excIds = MBHS.state.teachers.filter(t => t.pdfTarget === 'EXC').map(t => t.id);
-
     const bSet = new Set(bpscIds);
     s.orderBpsc = s.orderBpsc.filter(id => bSet.has(id));
     bpscIds.forEach(id => { if (!s.orderBpsc.includes(id)) s.orderBpsc.push(id); });
-
     const eSet = new Set(excIds);
     s.orderExc = s.orderExc.filter(id => eSet.has(id));
     excIds.forEach(id => { if (!s.orderExc.includes(id)) s.orderExc.push(id); });
@@ -305,7 +428,7 @@
   };
 
   MBHS.moveInGroup = function (type, teacherId, delta) {
-    if (MBHS.role !== 'admin') return false;
+    if (!MBHS.can('absentyEdit')) return false;
     MBHS.ensureOrderArrays();
     const key = type === 'EXC' ? 'orderExc' : 'orderBpsc';
     const arr = MBHS.state.settings[key];
@@ -313,15 +436,14 @@
     const swapIdx = idx + delta;
     if (idx < 0 || swapIdx < 0 || swapIdx >= arr.length) return false;
     MBHS.pushUndo('क्रम बदलाव');
-    const tmp = arr[idx];
-    arr[idx] = arr[swapIdx];
-    arr[swapIdx] = tmp;
+    const tmp = arr[idx]; arr[idx] = arr[swapIdx]; arr[swapIdx] = tmp;
     MBHS.saveAdminState(true);
+    MBHS.logActivity({ module: 'absenty', action: `${type} क्रम बदलाव`, targetId: teacherId });
     return true;
   };
 
   MBHS.sortGroup = function (type, mode) {
-    if (MBHS.role !== 'admin' || !mode) return false;
+    if (!MBHS.can('absentyEdit') || !mode) return false;
     MBHS.pushUndo('ऑटो सॉर्ट');
     const classRank = (c, elevenFirst) => {
       const order = elevenFirst ? ['11-12', '9-10', '6-8', '1-8', '1-5', ''] : ['1-5', '1-8', '6-8', '9-10', '11-12', ''];
@@ -356,20 +478,17 @@
     const key = type === 'EXC' ? 'orderExc' : 'orderBpsc';
     MBHS.state.settings[key] = items.map(t => t.id);
     MBHS.saveAdminState(true);
+    MBHS.logActivity({ module: 'absenty', action: `${type} ऑटो सॉर्ट (${mode})` });
     return true;
   };
 
-  /* ===== UNDO / REDO (25-STEP SNAPSHOT STACK) ===== */
+  /* ===== UNDO / REDO ===== */
   MBHS.pushUndo = function (label) {
-    if (MBHS.role !== 'admin') return;
+    if (!MBHS.isAdminOrCoAdmin()) return;
     if (MBHS.state.settings.masterLock === 'FULL') return;
     MBHS.undoStack.push({
       label: label || 'बदलाव',
-      snapshot: JSON.stringify({
-        settings: MBHS.state.settings,
-        teachers: MBHS.state.teachers,
-        presets: MBHS.state.presets
-      })
+      snapshot: JSON.stringify({ settings: MBHS.state.settings, teachers: MBHS.state.teachers, presets: MBHS.state.presets })
     });
     if (MBHS.undoStack.length > 25) MBHS.undoStack.shift();
     MBHS.redoStack = [];
@@ -377,24 +496,12 @@
   };
 
   MBHS.undo = function () {
-    if (MBHS.role !== 'admin' || !MBHS.undoStack.length) return;
-    if (MBHS.state.settings.masterLock === 'FULL') {
-      MBHS.showToast('🔒 पूर्ण लॉक चालू है — Undo से पहले लॉक खोलें');
-      return;
-    }
+    if (!MBHS.isAdminOrCoAdmin() || !MBHS.undoStack.length) return;
+    if (MBHS.state.settings.masterLock === 'FULL') { MBHS.showToast('🔒 पूर्ण लॉक चालू है — Undo से पहले लॉक खोलें'); return; }
     const prev = MBHS.undoStack.pop();
-    MBHS.redoStack.push({
-      label: prev.label,
-      snapshot: JSON.stringify({
-        settings: MBHS.state.settings,
-        teachers: MBHS.state.teachers,
-        presets: MBHS.state.presets
-      })
-    });
+    MBHS.redoStack.push({ label: prev.label, snapshot: JSON.stringify({ settings: MBHS.state.settings, teachers: MBHS.state.teachers, presets: MBHS.state.presets }) });
     const parsed = JSON.parse(prev.snapshot);
-    MBHS.state.settings = parsed.settings;
-    MBHS.state.teachers = parsed.teachers;
-    MBHS.state.presets = parsed.presets;
+    MBHS.state.settings = parsed.settings; MBHS.state.teachers = parsed.teachers; MBHS.state.presets = parsed.presets;
     MBHS.saveAdminState(true);
     MBHS.refreshUndoButtons();
     if (MBHS.onUpdateCb) MBHS.onUpdateCb('undo');
@@ -402,24 +509,12 @@
   };
 
   MBHS.redo = function () {
-    if (MBHS.role !== 'admin' || !MBHS.redoStack.length) return;
-    if (MBHS.state.settings.masterLock === 'FULL') {
-      MBHS.showToast('🔒 पूर्ण लॉक चालू है — Redo से पहले लॉक खोलें');
-      return;
-    }
+    if (!MBHS.isAdminOrCoAdmin() || !MBHS.redoStack.length) return;
+    if (MBHS.state.settings.masterLock === 'FULL') { MBHS.showToast('🔒 पूर्ण लॉक चालू है — Redo से पहले लॉक खोलें'); return; }
     const next = MBHS.redoStack.pop();
-    MBHS.undoStack.push({
-      label: next.label,
-      snapshot: JSON.stringify({
-        settings: MBHS.state.settings,
-        teachers: MBHS.state.teachers,
-        presets: MBHS.state.presets
-      })
-    });
+    MBHS.undoStack.push({ label: next.label, snapshot: JSON.stringify({ settings: MBHS.state.settings, teachers: MBHS.state.teachers, presets: MBHS.state.presets }) });
     const parsed = JSON.parse(next.snapshot);
-    MBHS.state.settings = parsed.settings;
-    MBHS.state.teachers = parsed.teachers;
-    MBHS.state.presets = parsed.presets;
+    MBHS.state.settings = parsed.settings; MBHS.state.teachers = parsed.teachers; MBHS.state.presets = parsed.presets;
     MBHS.saveAdminState(true);
     MBHS.refreshUndoButtons();
     if (MBHS.onUpdateCb) MBHS.onUpdateCb('redo');
@@ -439,11 +534,145 @@
   MBHS.adminArchivesCol = () => db.collection('mbhs_absentee').doc(MBHS.pin).collection('archives');
   MBHS.adminReportsCol = () => db.collection('mbhs_absentee').doc(MBHS.pin).collection('reports');
   MBHS.adminArrearsCol = () => db.collection('mbhs_absentee').doc(MBHS.pin).collection('arrears');
-
+  MBHS.adminActivityCol = () => db.collection('mbhs_absentee').doc(MBHS.pin).collection('activity_logs');
   MBHS.staffMirrorRef = (sPin) => db.collection('mbhs_staff').doc(sPin || MBHS.pin).collection('mirror').doc('data');
   MBHS.staffDraftRef = (sPin) => db.collection('mbhs_staff').doc(sPin || MBHS.pin).collection('draft').doc('monthly');
+  MBHS.teacherSelfCol = () => db.collection('mbhs_school_self');
+  MBHS.teacherSelfIdxCol = () => db.collection('mbhs_school_self_idx');
+  MBHS.publicArrearCol = () => db.collection('public_arrear_users');
 
-  /* ===== SANITIZE & PUBLISH STAFF MIRROR (ATOMIC BATCH WITH SYNC NONCE) ===== */
+  /* ===== IMMUTABLE ACTIVITY LOGGER ===== */
+  MBHS.logActivity = async function (entry) {
+    if (!MBHS.pin || !entry) return;
+    try {
+      const id = 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      await MBHS.adminActivityCol().doc(id).set({
+        actorRole: entry.actorRole || MBHS.role || 'admin',
+        actorName: entry.actorName || MBHS.actorName || (MBHS.role === 'coadmin' ? (MBHS.state.settings.coAdminConfig?.coAdminName || 'Co-Admin') : 'Master Admin'),
+        actorEmail: entry.actorEmail || MBHS.actorEmail || (auth && auth.currentUser ? auth.currentUser.email : ''),
+        module: entry.module || MBHS.activePage || 'portal',
+        action: entry.action || 'अपडेट',
+        targetId: entry.targetId || '',
+        targetName: entry.targetName || '',
+        field: entry.field || '',
+        oldVal: entry.oldVal !== undefined ? String(entry.oldVal) : '',
+        newVal: entry.newVal !== undefined ? String(entry.newVal) : '',
+        revertable: !!entry.revertable,
+        createdAt: Date.now()
+      });
+    } catch (err) {
+      console.warn('Activity log write skipped:', err.message || err);
+    }
+  };
+
+  /* ===== SCHOOL TEACHER SELF-PORTAL PUBLISHER ===== */
+  MBHS.publishTeacherSelfPortals = async function (showAlert) {
+    if (!MBHS.isMasterAdmin()) return;
+    const activeTeachers = MBHS.state.teachers.filter(t => t.pdfTarget !== 'TRANSFERRED');
+    if (!activeTeachers.length) {
+      if (showAlert) MBHS.showToast('कोई सक्रिय शिक्षक नहीं मिला');
+      return;
+    }
+    try {
+      const s = MBHS.state.settings;
+      const schoolMeta = {
+        schoolName: s.schoolName || '',
+        blockName: s.blockName || 'कोईलवर',
+        districtName: s.districtName || 'भोजपुर',
+        hmName: s.hmName || '',
+        hraOrderPresets: s.hraOrderPresets || []
+      };
+
+      const existingMap = new Map();
+      try {
+        const snap = await MBHS.teacherSelfCol().get();
+        snap.forEach(doc => existingMap.set(doc.id, doc.data()));
+      } catch (e) {}
+
+      let synced = 0;
+      for (const t of activeTeachers) {
+        const ex = existingMap.get(t.id) || {};
+        const defPinObj = MBHS.getDefaultTeacherPin(t);
+        const defHash = await MBHS.hashPin(t.id, defPinObj.pin);
+        const pinChanged = !!ex.pinChanged;
+        const activePinHash = (pinChanged && ex.pinHash) ? ex.pinHash : defHash;
+        const enabled = ex.enabled !== false;
+
+        const selfDoc = {
+          teacherId: t.id,
+          enabled,
+          pinChanged,
+          pinHash: activePinHash,
+          defaultPinHint: defPinObj.hint,
+          schoolMeta,
+          profile: {
+            id: t.id, name: t.name || '', pdfTarget: t.pdfTarget || 'BPSC',
+            teacherClass: t.teacherClass || '', subType: t.subType || '',
+            designation: t.designation || '', subject: t.subject || '',
+            teacherId: t.teacherId || '', employeeId: t.employeeId || '',
+            pran: t.pran || '', dojService: t.dojService || '',
+            dojExclusive: t.dojExclusive || '', dojCurrent: t.dojCurrent || '',
+            mobile: t.mobile || '', basicPay: t.basicPay || '',
+            hraPct: t.hraPct || '10%', hra: t.hra || '',
+            bankName: t.bankName || '', bankAccount: t.bankAccount || '',
+            ifsc: t.ifsc || '', pan: t.pan || '',
+            fatherName: t.fatherName || '', address: t.address || '',
+            dob: t.dob || '', retirementDate: t.retirementDate || '',
+            photoUrl: t.photoUrl || '',
+            documents: Array.isArray(t.documents) ? t.documents : []
+          },
+          arrearData: ex.arrearData || (MBHS.state.arrears && MBHS.state.arrears[t.id]) || null,
+          autoFillPatch: ex.autoFillPatch || null,
+          pendingApproval: ex.pendingApproval || null,
+          adminSyncedAt: Date.now()
+        };
+
+        const batch = db.batch();
+        batch.set(MBHS.teacherSelfCol().doc(t.id), selfDoc, { merge: true });
+        const idxPayload = { teacherId: t.id, enabled, pinChanged, pinHash: activePinHash, defaultPinHint: defPinObj.hint, updatedAt: Date.now() };
+        const mobClean = String(t.mobile || '').replace(/\D/g, '');
+        if (mobClean.length >= 10) batch.set(MBHS.teacherSelfIdxCol().doc('mob_' + mobClean.slice(-10)), idxPayload);
+        const esksClean = String(t.teacherId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+        if (esksClean.length >= 4) batch.set(MBHS.teacherSelfIdxCol().doc('esks_' + esksClean), idxPayload);
+        await batch.commit();
+        synced++;
+      }
+      if (showAlert) MBHS.showToast(`✅ ${synced} शिक्षकों का सेल्फ-पोर्टल (teacher.html) सिंक हो गया!`);
+    } catch (err) {
+      console.error('publishTeacherSelfPortals error:', err);
+      if (showAlert) alert('सेल्फ-पोर्टल सिंक में त्रुटि आई — जांचें कि नए Firestore Rules पब्लिश हैं:\n' + (err.message || err));
+    }
+  };
+
+  MBHS.resetTeacherSelfPin = async function (t) {
+    if (!MBHS.isMasterAdmin() || !t) return;
+    const defPinObj = MBHS.getDefaultTeacherPin(t);
+    const defHash = await MBHS.hashPin(t.id, defPinObj.pin);
+    const patch = { pinChanged: false, pinHash: defHash, defaultPinHint: defPinObj.hint, updatedAt: Date.now() };
+    const batch = db.batch();
+    batch.set(MBHS.teacherSelfCol().doc(t.id), patch, { merge: true });
+    const mobClean = String(t.mobile || '').replace(/\D/g, '');
+    if (mobClean.length >= 10) batch.set(MBHS.teacherSelfIdxCol().doc('mob_' + mobClean.slice(-10)), patch, { merge: true });
+    const esksClean = String(t.teacherId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    if (esksClean.length >= 4) batch.set(MBHS.teacherSelfIdxCol().doc('esks_' + esksClean), patch, { merge: true });
+    await batch.commit();
+    MBHS.showToast(`🔄 ${t.name} का PIN रीसेट हो गया (डिफ़ॉल्ट: ${defPinObj.hint})`);
+  };
+
+  MBHS.toggleTeacherSelfAccess = async function (t, enableFlag) {
+    if (!MBHS.isMasterAdmin() || !t) return;
+    const patch = { enabled: !!enableFlag, updatedAt: Date.now() };
+    const batch = db.batch();
+    batch.set(MBHS.teacherSelfCol().doc(t.id), patch, { merge: true });
+    const mobClean = String(t.mobile || '').replace(/\D/g, '');
+    if (mobClean.length >= 10) batch.set(MBHS.teacherSelfIdxCol().doc('mob_' + mobClean.slice(-10)), patch, { merge: true });
+    const esksClean = String(t.teacherId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    if (esksClean.length >= 4) batch.set(MBHS.teacherSelfIdxCol().doc('esks_' + esksClean), patch, { merge: true });
+    await batch.commit();
+    MBHS.showToast(enableFlag ? `✅ ${t.name} का सेल्फ-पोर्टल चालू` : `🚫 ${t.name} का सेल्फ-पोर्टल बंद`);
+  };
+
+  /* ===== SANITIZE & PUBLISH STAFF MIRROR ===== */
   MBHS.buildSanitizedStaffPayload = function () {
     const sc = MBHS.state.settings.staffConfig || DEFAULT_STAFF_CONFIG;
     const perms = { ...DEFAULT_STAFF_CONFIG.permissions, ...(sc.permissions || {}) };
@@ -451,12 +680,7 @@
     MBHS.ensureOrderArrays();
 
     const cleanTeachers = MBHS.state.teachers.map(t => {
-      const out = {
-        id: t.id,
-        pdfTarget: t.pdfTarget,
-        origTarget: t.origTarget || t.pdfTarget
-      };
-      // Absentee essential fields included if viewAbsenty OR explicit toggle
+      const out = { id: t.id, pdfTarget: t.pdfTarget, origTarget: t.origTarget || t.pdfTarget };
       const inc = (k, absenteeReq) => vf[k] || (perms.viewAbsenty && absenteeReq);
       if (inc('name', true)) out.name = t.name || '';
       if (inc('teacherClass', true)) out.teacherClass = t.teacherClass || '';
@@ -475,100 +699,64 @@
       if (inc('remarks', true)) out.remarks = t.remarks || '';
       if (vf.designation) out.designation = t.designation || '';
       if (vf.subject) out.subject = t.subject || '';
-      if (vf.bankDetails) {
-        out.bankName = t.bankName || '';
-        out.bankAccount = t.bankAccount || '';
-        out.ifsc = t.ifsc || '';
-      }
+      if (vf.bankDetails) { out.bankName = t.bankName || ''; out.bankAccount = t.bankAccount || ''; out.ifsc = t.ifsc || ''; }
       if (vf.pan) out.pan = t.pan || '';
-      if (vf.personalInfo) {
-        out.fatherName = t.fatherName || '';
-        out.address = t.address || '';
-        out.dob = t.dob || '';
-        out.retirementDate = t.retirementDate || '';
-      }
+      if (vf.personalInfo) { out.fatherName = t.fatherName || ''; out.address = t.address || ''; out.dob = t.dob || ''; out.retirementDate = t.retirementDate || ''; }
       if (vf.photo && t.photoUrl) out.photoUrl = t.photoUrl;
       if (vf.documents && Array.isArray(t.documents)) out.documents = t.documents;
       if (vf.customFields && t.custom) out.custom = t.custom;
       return out;
     });
 
-    // Public-safe settings (NEVER include staffPin!)
     const s = MBHS.state.settings;
     const cleanSettings = {
-      schoolName: s.schoolName || '',
-      sankulName: s.sankulName || '',
-      hmName: s.hmName || '',
-      hmMobile: s.hmMobile || '',
-      month: s.month || '',
-      year: s.year || '',
-      syncLetter: !!s.syncLetter,
-      letterBpsc: s.letterBpsc || '',
-      dateBpsc: s.dateBpsc || '',
-      letterExc: s.letterExc || '',
-      dateExc: s.dateExc || '',
-      fontSize: s.fontSize ?? 9.0,
-      headerSize: s.headerSize ?? 12.5,
-      rowHeight: s.rowHeight ?? 28,
-      rowsPerPage: s.rowsPerPage ?? 10,
-      paperSize: s.paperSize || 'A4',
-      leftMarginCm: s.leftMarginCm ?? 1.5,
-      topMarginCm: s.topMarginCm ?? 0.6,
-      hraMode: s.hraMode || 'pct',
-      notesMode: s.notesMode || 'every',
-      nameCase: s.nameCase || 'upper',
+      schoolName: s.schoolName || '', sankulName: s.sankulName || '',
+      blockName: s.blockName || 'कोईलवर', districtName: s.districtName || 'भोजपुर',
+      hmName: s.hmName || '', hmMobile: s.hmMobile || '',
+      month: s.month || '', year: s.year || '', syncLetter: !!s.syncLetter,
+      letterBpsc: s.letterBpsc || '', dateBpsc: s.dateBpsc || '',
+      letterExc: s.letterExc || '', dateExc: s.dateExc || '',
+      fontSize: s.fontSize ?? 9.0, headerSize: s.headerSize ?? 12.5,
+      rowHeight: s.rowHeight ?? 28, rowsPerPage: s.rowsPerPage ?? 10,
+      paperSize: s.paperSize || 'A4', leftMarginCm: s.leftMarginCm ?? 1.5, topMarginCm: s.topMarginCm ?? 0.6,
+      hraMode: s.hraMode || 'pct', notesMode: s.notesMode || 'every', nameCase: s.nameCase || 'upper',
       padBlankRows: s.padBlankRows !== false,
-      orderBpsc: s.orderBpsc || [],
-      orderExc: s.orderExc || [],
+      orderBpsc: s.orderBpsc || [], orderExc: s.orderExc || [],
+      hraOrderPresets: s.hraOrderPresets || [],
+      arrearFormatSettings: s.arrearFormatSettings || {},
       customFields: vf.customFields ? (s.customFields || []) : []
     };
 
     const payload = {
-      settings: cleanSettings,
-      teachers: cleanTeachers,
-      presets: MBHS.state.presets || [],
-      permissions: perms,
-      visibleFields: vf,
-      updatedAt: Date.now()
+      settings: cleanSettings, teachers: cleanTeachers, presets: MBHS.state.presets || [],
+      permissions: perms, visibleFields: vf, updatedAt: Date.now()
     };
 
     if (perms.viewArchive) {
-      // Include lightweight sanitized archives (limit to latest 6 to keep mirror doc tiny)
       payload.archives = (MBHS.state.archives || []).slice(0, 6).map(a => ({
-        id: a.id,
-        label: a.label,
-        savedAt: a.savedAt,
-        bpscCount: a.bpscCount,
-        excCount: a.excCount,
-        settings: a.settings,
+        id: a.id, label: a.label, savedAt: a.savedAt, bpscCount: a.bpscCount, excCount: a.excCount, settings: a.settings,
         teachers: (a.teachers || []).map(t => ({
           id: t.id, name: t.name, pdfTarget: t.pdfTarget, teacherClass: t.teacherClass,
           subType: t.subType, teacherId: t.teacherId, employeeId: t.employeeId || '', pran: t.pran,
           dojService: t.dojService, dojExclusive: t.dojExclusive || '', dojCurrent: t.dojCurrent, mobile: t.mobile,
-          basicPay: t.basicPay, hraPct: t.hraPct || '10%', hra: t.hra || '',
-          absenty: t.absenty || '', remarks: t.remarks || ''
+          basicPay: t.basicPay, hraPct: t.hraPct || '10%', hra: t.hra || '', absenty: t.absenty || '', remarks: t.remarks || ''
         }))
       }));
     } else {
       payload.archives = [];
     }
-
     return payload;
   };
 
   MBHS.publishStaffMirror = async function (showAlert) {
-    if (MBHS.role !== 'admin') return;
+    if (!MBHS.isMasterAdmin()) return;
     const sc = MBHS.state.settings.staffConfig;
     const staffPin = (sc && sc.staffPin || '').trim();
-    if (!staffPin) {
-      if (showAlert) MBHS.showToast('पहले नीचे Staff PIN दर्ज करके सेव करें');
-      return;
-    }
+    if (!staffPin) { if (showAlert) MBHS.showToast('पहले नीचे Staff PIN दर्ज करके सेव करें'); return; }
     try {
       const nonce = 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       const payload = MBHS.buildSanitizedStaffPayload();
       payload.syncNonce = nonce;
-
       const batch = db.batch();
       batch.set(MBHS.adminNonceRef(), { nonce, updatedAt: Date.now() });
       batch.set(MBHS.staffMirrorRef(staffPin), payload);
@@ -576,22 +764,16 @@
       if (showAlert) MBHS.showToast('✅ स्टाफ व्यू सुरक्षित रूप से सिंक हो गया!');
     } catch (err) {
       console.error('Staff mirror publish error:', err);
-      if (showAlert) {
-        alert('स्टाफ व्यू सिंक नहीं हो सका। जांचें कि Firebase Rules में आपका Staff PIN बिल्कुल यही सेट है:\n' + (err.message || err));
-      }
+      if (showAlert) alert('स्टाफ व्यू सिंक नहीं हो सका:\n' + (err.message || err));
     }
   };
 
-  /* ===== ADMIN SAVE & STAFF DRAFT SAVE ===== */
+  /* ===== ADMIN & CO-ADMIN SAVE ===== */
   MBHS.saveAdminState = function (immediate = false) {
-    if (MBHS.isApplyingRemote || MBHS.role !== 'admin') return;
+    if (MBHS.isApplyingRemote || !MBHS.isAdminOrCoAdmin()) return;
     MBHS.ensureOrderArrays();
     try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({
-        settings: MBHS.state.settings,
-        teachers: MBHS.state.teachers,
-        presets: MBHS.state.presets
-      }));
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ settings: MBHS.state.settings, teachers: MBHS.state.teachers, presets: MBHS.state.presets }));
     } catch (e) {}
 
     MBHS.setSyncPill('saving', '🟡 क्लाउड सेव...');
@@ -603,11 +785,11 @@
           teachers: MBHS.state.teachers,
           presets: MBHS.state.presets,
           updatedBy: CLIENT_ID,
+          updatedByRole: MBHS.role,
           updatedAt: Date.now()
         });
         MBHS.setSyncPill('synced', '🟢 लाइव सिंक');
-        // Auto-refresh staff mirror debounced if staffPin configured
-        if (MBHS.state.settings.staffConfig && MBHS.state.settings.staffConfig.staffPin) {
+        if (MBHS.isMasterAdmin() && MBHS.state.settings.staffConfig && MBHS.state.settings.staffConfig.staffPin) {
           clearTimeout(MBHS.mirrorTimer);
           MBHS.mirrorTimer = setTimeout(() => MBHS.publishStaffMirror(false), 900);
         }
@@ -628,23 +810,18 @@
     }
     try {
       MBHS.setSyncPill('saving', '🟡 ड्राफ्ट सेव...');
-      await MBHS.staffDraftRef().set({
-        ...draftObj,
-        savedAt: Date.now(),
-        savedBy: 'Staff'
-      });
+      await MBHS.staffDraftRef().set({ ...draftObj, savedAt: Date.now(), savedBy: 'Staff' });
       MBHS.setSyncPill('synced', '🟢 ड्राफ्ट सेव हुआ');
       MBHS.showToast('💾 आपका मासिक ड्राफ्ट क्लाउड में सेव हो गया!');
       return true;
     } catch (err) {
-      console.error('Staff draft save error:', err);
       MBHS.showToast('⚠️ ड्राफ्ट सेव नहीं हो सका (आप सीधे प्रिंट कर सकते हैं)');
       return false;
     }
   };
 
   MBHS.applyStaffDraftToAdmin = async function () {
-    if (MBHS.role !== 'admin' || !MBHS.state.staffDraft) return;
+    if (!MBHS.isAdminOrCoAdmin() || !MBHS.state.staffDraft) return;
     const d = MBHS.state.staffDraft;
     MBHS.pushUndo('स्टाफ ड्राफ्ट लागू');
     const s = MBHS.state.settings;
@@ -654,17 +831,10 @@
     if (d.dateBpsc !== undefined) s.dateBpsc = d.dateBpsc;
     if (d.letterExc !== undefined) s.letterExc = d.letterExc;
     if (d.dateExc !== undefined) s.dateExc = d.dateExc;
-    if (d.absentyMap) {
-      MBHS.state.teachers.forEach(t => {
-        if (d.absentyMap[t.id] !== undefined) t.absenty = d.absentyMap[t.id];
-      });
-    }
-    if (d.remarksMap) {
-      MBHS.state.teachers.forEach(t => {
-        if (d.remarksMap[t.id] !== undefined) t.remarks = d.remarksMap[t.id];
-      });
-    }
+    if (d.absentyMap) MBHS.state.teachers.forEach(t => { if (d.absentyMap[t.id] !== undefined) t.absenty = d.absentyMap[t.id]; });
+    if (d.remarksMap) MBHS.state.teachers.forEach(t => { if (d.remarksMap[t.id] !== undefined) t.remarks = d.remarksMap[t.id]; });
     MBHS.saveAdminState(true);
+    MBHS.logActivity({ module: 'absenty', action: 'स्टाफ मासिक ड्राफ्ट लागू किया' });
     await MBHS.dismissStaffDraft();
     if (MBHS.onUpdateCb) MBHS.onUpdateCb('draft_applied');
     MBHS.showToast('✅ स्टाफ द्वारा भरा गया मासिक ड्राफ्ट लागू हो गया!');
@@ -673,13 +843,11 @@
   MBHS.dismissStaffDraft = async function () {
     const sPin = MBHS.state.settings.staffConfig && MBHS.state.settings.staffConfig.staffPin;
     MBHS.state.staffDraft = null;
-    if (sPin) {
-      try { await MBHS.staffDraftRef(sPin).delete(); } catch (e) {}
-    }
+    if (sPin) { try { await MBHS.staffDraftRef(sPin).delete(); } catch (e) {} }
     if (MBHS.onUpdateCb) MBHS.onUpdateCb('draft_cleared');
   };
 
-  /* ===== CLOUDINARY PHOTO (COMPRESSED) & PDF UPLOAD ===== */
+  /* ===== CLOUDINARY PHOTO & PDF UPLOAD ===== */
   MBHS.compressImageFile = function (file, maxW = 480, quality = 0.72) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -689,8 +857,7 @@
           let w = img.width, h = img.height;
           if (w > maxW) { h = Math.round(h * (maxW / w)); w = maxW; }
           const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
+          canvas.width = w; canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
           canvas.toBlob(blob => {
             if (!blob) return reject(new Error('Compression failed'));
@@ -713,20 +880,12 @@
       ? `https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/image/upload`
       : `https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/auto/upload`;
     const res = await fetch(endpoint, { method: 'POST', body: fd });
-    if (!res.ok) {
-      const errTxt = await res.text();
-      throw new Error('Cloudinary upload failed: ' + errTxt);
-    }
+    if (!res.ok) throw new Error('Cloudinary upload failed: ' + await res.text());
     const data = await res.json();
-    return {
-      url: data.secure_url,
-      publicId: data.public_id,
-      format: data.format || '',
-      bytes: data.bytes || 0
-    };
+    return { url: data.secure_url, publicId: data.public_id, format: data.format || '', bytes: data.bytes || 0 };
   };
 
-  /* ===== SMART DUAL-PIN AUTH & REALTIME SUBSCRIPTIONS ===== */
+  /* ===== PAYLOAD MERGERS & LISTENERS ===== */
   function mergeAdminPayload(data) {
     MBHS.isApplyingRemote = true;
     try {
@@ -734,19 +893,19 @@
       const mergedStaffCfg = {
         ...JSON.parse(JSON.stringify(DEFAULT_STAFF_CONFIG)),
         ...(incSet.staffConfig || {}),
-        permissions: {
-          ...DEFAULT_STAFF_CONFIG.permissions,
-          ...((incSet.staffConfig && incSet.staffConfig.permissions) || {})
-        },
-        visibleFields: {
-          ...DEFAULT_STAFF_CONFIG.visibleFields,
-          ...((incSet.staffConfig && incSet.staffConfig.visibleFields) || {})
-        }
+        permissions: { ...DEFAULT_STAFF_CONFIG.permissions, ...((incSet.staffConfig && incSet.staffConfig.permissions) || {}) },
+        visibleFields: { ...DEFAULT_STAFF_CONFIG.visibleFields, ...((incSet.staffConfig && incSet.staffConfig.visibleFields) || {}) }
+      };
+      const mergedCoAdminCfg = {
+        ...JSON.parse(JSON.stringify(DEFAULT_COADMIN_CONFIG)),
+        ...(incSet.coAdminConfig || {}),
+        permissions: { ...DEFAULT_COADMIN_CONFIG.permissions, ...((incSet.coAdminConfig && incSet.coAdminConfig.permissions) || {}) }
       };
       MBHS.state.settings = {
         ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
         ...incSet,
-        staffConfig: mergedStaffCfg
+        staffConfig: mergedStaffCfg,
+        coAdminConfig: mergedCoAdminCfg
       };
       if (Array.isArray(data.teachers)) {
         MBHS.state.teachers = data.teachers.map(t => ({
@@ -767,21 +926,12 @@
   function mergeStaffPayload(data) {
     MBHS.isApplyingRemote = true;
     try {
-      MBHS.state.settings = {
-        ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-        ...(data.settings || {})
-      };
+      MBHS.state.settings = { ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...(data.settings || {}) };
       MBHS.state.teachers = Array.isArray(data.teachers) ? data.teachers : [];
       MBHS.state.presets = Array.isArray(data.presets) ? data.presets : [];
       MBHS.state.archives = Array.isArray(data.archives) ? data.archives : [];
-      MBHS.state.staffPermissions = {
-        ...DEFAULT_STAFF_CONFIG.permissions,
-        ...(data.permissions || {})
-      };
-      MBHS.state.staffVisibleFields = {
-        ...DEFAULT_STAFF_CONFIG.visibleFields,
-        ...(data.visibleFields || {})
-      };
+      MBHS.state.staffPermissions = { ...DEFAULT_STAFF_CONFIG.permissions, ...(data.permissions || {}) };
+      MBHS.state.staffVisibleFields = { ...DEFAULT_STAFF_CONFIG.visibleFields, ...(data.visibleFields || {}) };
       MBHS.ensureOrderArrays();
     } finally {
       MBHS.isApplyingRemote = false;
@@ -792,6 +942,40 @@
     MBHS.unsubs.forEach(fn => { try { fn(); } catch (e) {} });
     MBHS.unsubs = [];
   }
+
+  MBHS.startMonitorListeners = function () {
+    if (MBHS.isMasterAdmin()) {
+      MBHS.unsubs.push(
+        MBHS.adminActivityCol().orderBy('createdAt', 'desc').limit(150).onSnapshot(snap => {
+          const arr = [];
+          snap.forEach(doc => arr.push({ id: doc.id, ...doc.data() }));
+          MBHS.state.activityLogs = arr;
+          if (MBHS.onUpdateCb) MBHS.onUpdateCb('activity_logs');
+        }, () => {})
+      );
+    }
+    if (MBHS.isMasterAdmin() || MBHS.can('teacherApprovalsView')) {
+      MBHS.unsubs.push(
+        MBHS.teacherSelfCol().onSnapshot(snap => {
+          const arr = [];
+          snap.forEach(doc => arr.push({ id: doc.id, ...doc.data() }));
+          MBHS.state.teacherSelfDocs = arr;
+          if (MBHS.onUpdateCb) MBHS.onUpdateCb('teacher_self');
+        }, () => {})
+      );
+    }
+    if (MBHS.isMasterAdmin() || MBHS.can('publicMonitorView')) {
+      MBHS.unsubs.push(
+        MBHS.publicArrearCol().onSnapshot(snap => {
+          const arr = [];
+          snap.forEach(doc => arr.push({ id: doc.id, ...doc.data() }));
+          arr.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          MBHS.state.publicUsers = arr;
+          if (MBHS.onUpdateCb) MBHS.onUpdateCb('public_users');
+        }, () => {})
+      );
+    }
+  };
 
   function startAdminListeners() {
     clearUnsubs();
@@ -806,7 +990,6 @@
         MBHS.showToast('🔄 क्लाउड से लाइव अपडेट प्राप्त हुआ');
       })
     );
-
     MBHS.unsubs.push(
       MBHS.adminArchivesCol().onSnapshot(snap => {
         const arr = [];
@@ -816,7 +999,6 @@
         if (MBHS.onUpdateCb) MBHS.onUpdateCb('archives');
       }, () => {})
     );
-
     MBHS.unsubs.push(
       MBHS.adminReportsCol().onSnapshot(snap => {
         const arr = [];
@@ -826,7 +1008,6 @@
         if (MBHS.onUpdateCb) MBHS.onUpdateCb('reports');
       }, () => {})
     );
-
     MBHS.unsubs.push(
       MBHS.adminArrearsCol().onSnapshot(snap => {
         const map = {};
@@ -835,8 +1016,6 @@
         if (MBHS.onUpdateCb) MBHS.onUpdateCb('arrears');
       }, () => {})
     );
-
-    // Watch Staff Monthly Draft if staffPin is configured
     const sPin = MBHS.state.settings.staffConfig && MBHS.state.settings.staffConfig.staffPin;
     if (sPin) {
       MBHS.unsubs.push(
@@ -846,6 +1025,7 @@
         }, () => {})
       );
     }
+    MBHS.startMonitorListeners();
   }
 
   function startStaffListeners() {
@@ -867,11 +1047,22 @@
     );
   }
 
-  /* ===== UNIFIED SHELL (SMART PIN OVERLAY + TOPBAR + GLOBAL NAV) ===== */
+  /* ===== UNIFIED SHELL ===== */
+  MBHS.switchLoginTab = function (tab) {
+    const pinPane = document.getElementById('login-pane-pin');
+    const emailPane = document.getElementById('login-pane-email');
+    const b1 = document.getElementById('ltab-pin');
+    const b2 = document.getElementById('ltab-email');
+    if (pinPane) pinPane.classList.toggle('hidden', tab !== 'pin');
+    if (emailPane) emailPane.classList.toggle('hidden', tab !== 'email');
+    if (b1) b1.classList.toggle('active', tab === 'pin');
+    if (b2) b2.classList.toggle('active', tab === 'email');
+    const errEl = document.getElementById('pin-err');
+    if (errEl) errEl.textContent = '';
+  };
+
   MBHS.mountShell = function (pageName) {
     MBHS.activePage = pageName;
-
-    // 1. Mount PIN overlay if not already present
     if (!document.getElementById('pin-overlay')) {
       const ov = document.createElement('div');
       ov.id = 'pin-overlay';
@@ -881,29 +1072,60 @@
           <div class="pin-icon">🔐</div>
           <h2>मानो बैजनाथ +2 उच्च विद्यालय</h2>
           <p>कुल्हड़िया, कोईलवर (भोजपुर) — डिजिटल स्कूल पोर्टल</p>
-          <input type="password" inputmode="numeric" id="pin-input" class="pin-input" placeholder="••••••" autocomplete="off" />
-          <label class="pin-remember">
-            <input type="checkbox" id="pin-remember" checked />
-            इस डिवाइस पर PIN याद रखें
-          </label>
+
+          <div class="auth-tabs">
+            <button type="button" class="auth-tab-btn active" id="ltab-pin" onclick="MBHS.switchLoginTab('pin')">🔑 पोर्टल PIN</button>
+            <button type="button" class="auth-tab-btn" id="ltab-email" onclick="MBHS.switchLoginTab('email')">👤 Master / Co-Admin ईमेल</button>
+          </div>
+
+          <div id="login-pane-pin">
+            <input type="password" inputmode="numeric" id="pin-input" class="pin-input" placeholder="••••••" autocomplete="off" />
+            <label class="pin-remember">
+              <input type="checkbox" id="pin-remember" checked />
+              इस डिवाइस पर PIN याद रखें
+            </label>
+            <button class="btn btn-primary" id="pin-submit-btn" style="width:100%; padding:11px; font-size:0.93rem;">
+              🔓 PIN से लॉग-इन करें
+            </button>
+          </div>
+
+          <div id="login-pane-email" class="hidden" style="text-align:left;">
+            <div class="field" style="margin-bottom:8px;">
+              <label>एडमिन / Co-Admin ईमेल</label>
+              <input type="email" id="email-login-addr" placeholder="admin@gmail.com" autocomplete="username" />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label>पासवर्ड</label>
+              <input type="password" id="email-login-pass" placeholder="••••••••" autocomplete="current-password" />
+            </div>
+            <div class="field" style="margin-bottom:10px;">
+              <label>पोर्टल कोड (Admin PIN — डेटाबेस लिंक हेतु)</label>
+              <input type="password" inputmode="numeric" id="email-login-pin" placeholder="6-अंकों का पोर्टल कोड" autocomplete="off" />
+            </div>
+            <button class="btn btn-purple" id="email-submit-btn" style="width:100%; padding:11px; font-size:0.91rem;">
+              🔐 ईमेल से लॉग-इन करें
+            </button>
+          </div>
+
           <div class="pin-err" id="pin-err"></div>
-          <button class="btn btn-primary" id="pin-submit-btn" style="width:100%; padding:11px; font-size:0.93rem;">
-            🔓 लॉग-इन एवं सिंक करें
-          </button>
-          <div class="pin-hint">
-            • अपना 6-अंकों का पोर्टल PIN दर्ज करें।<br />
-            • डेटा पूरी तरह सुरक्षित है और PC व मोबाइल पर लाइव सिंक रहता है।
+
+          <div class="pin-hint" style="display:flex; flex-direction:column; gap:5px; align-items:center;">
+            <span>• Admin / Staff PIN या Master / Co-Admin Email से लॉग-इन करें।</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:4px;">
+              <a href="teacher.html" style="color:#1d4ed8; font-weight:700; text-decoration:none;">👨‍🏫 स्कूल शिक्षक लॉग-इन</a>
+              <span>•</span>
+              <a href="bihar-arrear.html" style="color:#047857; font-weight:700; text-decoration:none;">🌐 अन्य विद्यालय एरियर</a>
+            </div>
           </div>
         </div>
       `;
       document.body.prepend(ov);
       document.getElementById('pin-submit-btn').addEventListener('click', () => MBHS.submitPin());
-      document.getElementById('pin-input').addEventListener('keydown', e => {
-        if (e.key === 'Enter') MBHS.submitPin();
-      });
+      document.getElementById('pin-input').addEventListener('keydown', e => { if (e.key === 'Enter') MBHS.submitPin(); });
+      document.getElementById('email-submit-btn').addEventListener('click', () => MBHS.submitEmailLogin());
+      document.getElementById('email-login-pin').addEventListener('keydown', e => { if (e.key === 'Enter') MBHS.submitEmailLogin(); });
     }
 
-    // 2. Mount Topbar + Global Nav inside #app-shell
     const shell = document.getElementById('app-shell');
     if (shell && !document.getElementById('mbhs-topbar')) {
       const hdr = document.createElement('div');
@@ -916,6 +1138,7 @@
               <h1>
                 🏫 मानो बैजनाथ +2 उच्च विद्यालय, कुल्हड़िया
                 <span class="sync-pill" id="sync-pill">⏳ कनेक्ट...</span>
+                <span class="badge badge-purple hidden" id="role-badge-pill"></span>
               </h1>
               <p id="header-school-subtitle">प्रखंड शिक्षा पदाधिकारी कोईलवर, भोजपुर • डिजिटल पोर्टल</p>
             </div>
@@ -938,26 +1161,26 @@
   MBHS.renderGlobalNav = function () {
     const navEl = document.getElementById('global-nav-links');
     if (!navEl) return;
-    const isAdmin = MBHS.role === 'admin';
+    const isMaster = MBHS.isMasterAdmin();
+    const isCo = MBHS.role === 'coadmin';
     const perms = MBHS.state.staffPermissions || {};
     const links = [];
 
-    if (isAdmin) {
+    if (isMaster) {
       links.push({ page: 'index', href: 'index.html', label: '👥 मास्टर प्रोफ़ाइल एवं एडमिन' });
       links.push({ page: 'absenty', href: 'absenty.html', label: '📄 अनुपस्थिति विवरणी (PDF)' });
       links.push({ page: 'print-builder', href: 'print-builder.html', label: '🖨️ एडवांस्ड प्रिंट एवं Excel' });
       links.push({ page: 'arrear', href: 'arrear.html', label: '💰 एरियर, पे-स्लिप एवं शपथ पत्र' });
+    } else if (isCo) {
+      if (MBHS.can('directoryView')) links.push({ page: 'index', href: 'index.html', label: '👥 शिक्षक सूची (Co-Admin)' });
+      if (MBHS.can('absentyView')) links.push({ page: 'absenty', href: 'absenty.html', label: '📄 अनुपस्थिति विवरणी (PDF)' });
+      if (MBHS.can('printBuilderView')) links.push({ page: 'print-builder', href: 'print-builder.html', label: '🖨️ प्रिंट एवं Excel' });
+      if (MBHS.can('arrearView')) links.push({ page: 'arrear', href: 'arrear.html', label: '💰 एरियर एवं शपथ पत्र' });
     } else {
       links.push({ page: 'staff', href: 'staff.html', label: '🏠 डैशबोर्ड' });
-      if (perms.viewAbsenty !== false) {
-        links.push({ page: 'absenty', href: 'absenty.html', label: '📄 अनुपस्थिति विवरणी (PDF)' });
-      }
-      if (perms.viewPrintBuilder) {
-        links.push({ page: 'print-builder', href: 'print-builder.html', label: '🖨️ प्रिंट एवं Excel' });
-      }
-      if (perms.viewArrear) {
-        links.push({ page: 'arrear', href: 'arrear.html', label: '💰 एरियर एवं शपथ पत्र' });
-      }
+      if (perms.viewAbsenty !== false) links.push({ page: 'absenty', href: 'absenty.html', label: '📄 अनुपस्थिति विवरणी (PDF)' });
+      if (perms.viewPrintBuilder) links.push({ page: 'print-builder', href: 'print-builder.html', label: '🖨️ प्रिंट एवं Excel' });
+      if (perms.viewArrear) links.push({ page: 'arrear', href: 'arrear.html', label: '💰 एरियर एवं शपथ पत्र' });
     }
 
     navEl.innerHTML = links.map(l =>
@@ -966,39 +1189,122 @@
 
     const uBtn = document.getElementById('btn-global-undo');
     const rBtn = document.getElementById('btn-global-redo');
-    if (uBtn) uBtn.classList.toggle('hidden', !isAdmin);
-    if (rBtn) rBtn.classList.toggle('hidden', !isAdmin);
+    const showUndo = isMaster || (isCo && (MBHS.can('directoryEdit') || MBHS.can('absentyEdit')));
+    if (uBtn) uBtn.classList.toggle('hidden', !showUndo);
+    if (rBtn) rBtn.classList.toggle('hidden', !showUndo);
     MBHS.refreshUndoButtons();
+
+    const rb = document.getElementById('role-badge-pill');
+    if (rb) {
+      if (isCo) { rb.textContent = '🤝 Co-Admin'; rb.classList.remove('hidden'); }
+      else if (isMaster && auth && auth.currentUser) { rb.textContent = '👑 Master Auth'; rb.classList.remove('hidden'); }
+      else rb.classList.add('hidden');
+    }
   };
 
   MBHS.checkPagePermissionAndRoute = function () {
     const page = MBHS.activePage;
     if (MBHS.role === 'admin') {
-      if (page === 'staff' && !location.search.includes('preview=staff')) {
-        location.replace('index.html');
-        return false;
-      }
+      if (page === 'staff' && !location.search.includes('preview=staff')) { location.replace('index.html'); return false; }
       return true;
     }
-    // Staff role checks
+    if (MBHS.role === 'coadmin') {
+      const cc = MBHS.state.settings.coAdminConfig || DEFAULT_COADMIN_CONFIG;
+      if (!cc.enabled) {
+        alert('Master Admin ने Co-Admin एक्सेस को अभी बंद (Paused) रखा है।');
+        MBHS.lockNow();
+        return false;
+      }
+      if (page === 'index' && !MBHS.can('directoryView')) { location.replace('absenty.html'); return false; }
+      if (page === 'absenty' && !MBHS.can('absentyView')) { location.replace('index.html'); return false; }
+      if (page === 'print-builder' && !MBHS.can('printBuilderView')) { location.replace('index.html'); return false; }
+      if (page === 'arrear' && !MBHS.can('arrearView')) { location.replace('index.html'); return false; }
+      return true;
+    }
     const perms = MBHS.state.staffPermissions || {};
-    if (page === 'index') {
-      location.replace('staff.html');
-      return false;
-    }
-    if (page === 'absenty' && perms.viewAbsenty === false) {
-      location.replace('staff.html');
-      return false;
-    }
-    if (page === 'print-builder' && !perms.viewPrintBuilder) {
-      location.replace('staff.html');
-      return false;
-    }
-    if (page === 'arrear' && !perms.viewArrear) {
-      location.replace('staff.html');
-      return false;
-    }
+    if (page === 'index') { location.replace('staff.html'); return false; }
+    if (page === 'absenty' && perms.viewAbsenty === false) { location.replace('staff.html'); return false; }
+    if (page === 'print-builder' && !perms.viewPrintBuilder) { location.replace('staff.html'); return false; }
+    if (page === 'arrear' && !perms.viewArrear) { location.replace('staff.html'); return false; }
     return true;
+  };
+
+  MBHS.submitEmailLogin = async function (savedObj) {
+    const errEl = document.getElementById('pin-err');
+    const btn = document.getElementById('email-submit-btn');
+    if (!auth) { if (errEl) errEl.textContent = '⚠️ Firebase Auth स्क्रिप्ट लोड नहीं हुई है।'; return; }
+    const email = (savedObj ? savedObj.email : (document.getElementById('email-login-addr')?.value || '')).trim().toLowerCase();
+    const pass = savedObj ? '' : (document.getElementById('email-login-pass')?.value || '');
+    const pin = (savedObj ? savedObj.pin : (document.getElementById('email-login-pin')?.value || '')).trim();
+    if (!email || !pin || (!savedObj && !pass)) {
+      if (errEl) errEl.textContent = 'कृपया ईमेल, पासवर्ड और पोर्टल कोड तीनों भरें।';
+      return;
+    }
+    if (errEl) errEl.textContent = '';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ सत्यापन हो रहा है...'; }
+
+    try {
+      if (!savedObj) await auth.signInWithEmailAndPassword(email, pass);
+      else if (!auth.currentUser) throw new Error('AUTH_EXPIRED');
+
+      const userEmail = (auth.currentUser.email || email).toLowerCase();
+      const adminSnap = await db.collection('mbhs_absentee').doc(pin).collection('portal').doc('main').get();
+      if (!adminSnap.exists) throw new Error('PORTAL_NOT_FOUND');
+
+      mergeAdminPayload(adminSnap.data());
+      const cc = MBHS.state.settings.coAdminConfig || DEFAULT_COADMIN_CONFIG;
+      const coEmail = String(cc.coAdminEmail || '').trim().toLowerCase();
+      const isCo = coEmail && userEmail === coEmail;
+
+      MBHS.role = isCo ? 'coadmin' : 'admin';
+      MBHS.pin = pin;
+      MBHS.actorEmail = userEmail;
+      MBHS.actorName = isCo ? (cc.coAdminName || 'Co-Admin') : 'Master Admin';
+
+      const sess = { role: MBHS.role, pin, mode: 'email', email: userEmail };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      localStorage.setItem(REMEMBER_KEY, JSON.stringify(sess));
+
+      if (!MBHS.checkPagePermissionAndRoute()) return;
+      startAdminListeners();
+      if (isCo) MBHS.logActivity({ module: 'auth', action: 'Co-Admin लॉग-इन' });
+
+      document.getElementById('pin-overlay').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      MBHS.renderGlobalNav();
+      MBHS.setSyncPill('synced', '🟢 लाइव सिंक');
+      const subEl = document.getElementById('header-school-subtitle');
+      if (subEl && MBHS.state.settings.schoolName) subEl.textContent = `${MBHS.state.settings.schoolName} • BEO ${MBHS.state.settings.blockName || 'कोईलवर'}, ${MBHS.state.settings.districtName || 'भोजपुर'}`;
+      if (MBHS._onReady) MBHS._onReady();
+    } catch (err) {
+      console.error('Email login error:', err);
+      if (errEl) {
+        if (err.message === 'AUTH_EXPIRED') errEl.textContent = 'सत्र समाप्त हुआ — कृपया पुनः पासवर्ड डालें।';
+        else if (err.message === 'PORTAL_NOT_FOUND') errEl.textContent = '❌ गलत पोर्टल कोड (Admin PIN)।';
+        else errEl.textContent = '❌ लॉग-इन विफल: ' + (err.message || err);
+      }
+      if (savedObj) {
+        sessionStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(REMEMBER_KEY);
+        MBHS.switchLoginTab('email');
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🔐 ईमेल से लॉग-इन करें'; }
+    }
+  };
+
+  MBHS.linkMasterEmail = async function (email, pass) {
+    if (!auth) throw new Error('Firebase Auth उपलब्ध नहीं है');
+    await auth.signInWithEmailAndPassword(email.trim(), pass);
+    MBHS.actorEmail = auth.currentUser.email || email.trim();
+    MBHS.actorName = 'Master Admin';
+    if (MBHS.state.settings.coAdminConfig && !MBHS.state.settings.coAdminConfig.masterEmail) {
+      MBHS.state.settings.coAdminConfig.masterEmail = MBHS.actorEmail;
+      MBHS.saveAdminState(true);
+    }
+    MBHS.renderGlobalNav();
+    MBHS.startMonitorListeners();
+    return MBHS.actorEmail;
   };
 
   MBHS.submitPin = async function (prefilledPin) {
@@ -1006,26 +1312,18 @@
     const errEl = document.getElementById('pin-err');
     const btn = document.getElementById('pin-submit-btn');
     const pin = (prefilledPin !== undefined ? prefilledPin : (inp ? inp.value : '')).trim();
-    if (!pin) {
-      if (errEl) errEl.textContent = 'कृपया PIN दर्ज करें।';
-      return;
-    }
+    if (!pin) { if (errEl) errEl.textContent = 'कृपया PIN दर्ज करें।'; return; }
     if (errEl) errEl.textContent = '';
     if (btn) { btn.disabled = true; btn.textContent = '⏳ सत्यापन हो रहा है...'; }
 
     try {
-      // STEP 1: Try Admin Vault first
-      let authenticatedRole = null;
-      let adminSnap = null;
-      let staffSnap = null;
-
+      let authenticatedRole = null, adminSnap = null, staffSnap = null;
       try {
         adminSnap = await db.collection('mbhs_absentee').doc(pin).collection('portal').doc('main').get();
         authenticatedRole = 'admin';
       } catch (e1) {
         const isPermErr = e1 && (e1.code === 'permission-denied' || String(e1.message).toLowerCase().includes('permission'));
         if (!isPermErr) throw e1;
-        // STEP 2: Silently try Staff Mirror with exact same PIN box!
         try {
           staffSnap = await db.collection('mbhs_staff').doc(pin).collection('mirror').doc('data').get();
           authenticatedRole = 'staff';
@@ -1036,33 +1334,29 @@
 
       MBHS.role = authenticatedRole;
       MBHS.pin = pin;
+      MBHS.actorName = authenticatedRole === 'admin' ? 'Master Admin' : 'Staff';
+      if (auth && auth.currentUser) MBHS.actorEmail = auth.currentUser.email || '';
 
       const remember = document.getElementById('pin-remember') ? document.getElementById('pin-remember').checked : true;
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ role: authenticatedRole, pin }));
-      if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ role: authenticatedRole, pin }));
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ role: authenticatedRole, pin, mode: 'pin' }));
+      if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ role: authenticatedRole, pin, mode: 'pin' }));
       else localStorage.removeItem(REMEMBER_KEY);
 
       if (authenticatedRole === 'admin') {
         if (adminSnap && adminSnap.exists) {
           mergeAdminPayload(adminSnap.data());
         } else {
-          // Initialize empty admin doc if brand new
           MBHS.state.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
           MBHS.state.teachers = [];
           await MBHS.adminMainRef().set({
-            settings: MBHS.state.settings,
-            teachers: [],
-            presets: [],
-            updatedBy: CLIENT_ID,
-            updatedAt: Date.now()
+            settings: MBHS.state.settings, teachers: [], presets: [],
+            updatedBy: CLIENT_ID, updatedAt: Date.now()
           });
         }
         if (!MBHS.checkPagePermissionAndRoute()) return;
         startAdminListeners();
       } else {
-        if (!staffSnap || !staffSnap.exists) {
-          throw new Error('STAFF_NOT_PUBLISHED');
-        }
+        if (!staffSnap || !staffSnap.exists) throw new Error('STAFF_NOT_PUBLISHED');
         mergeStaffPayload(staffSnap.data());
         if (!MBHS.checkPagePermissionAndRoute()) return;
         startStaffListeners();
@@ -1072,37 +1366,30 @@
       document.getElementById('app-shell').classList.remove('hidden');
       MBHS.renderGlobalNav();
       MBHS.setSyncPill('synced', '🟢 लाइव सिंक');
-
       const subEl = document.getElementById('header-school-subtitle');
       if (subEl && MBHS.state.settings.schoolName) {
-        subEl.textContent = `${MBHS.state.settings.schoolName} • BEO कोईलवर, भोजपुर`;
+        subEl.textContent = `${MBHS.state.settings.schoolName} • BEO ${MBHS.state.settings.blockName || 'कोईलवर'}, ${MBHS.state.settings.districtName || 'भोजपुर'}`;
       }
-
       if (MBHS._onReady) MBHS._onReady();
     } catch (err) {
       console.error('Auth error:', err);
-      MBHS.role = null;
-      MBHS.pin = '';
+      MBHS.role = null; MBHS.pin = '';
       sessionStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(REMEMBER_KEY);
-      if (err.message === 'INVALID_PIN') {
-        if (errEl) errEl.textContent = '❌ गलत PIN! कृपया सही PIN दर्ज करें।';
-      } else if (err.message === 'STAFF_NOT_PUBLISHED') {
-        if (errEl) errEl.textContent = '⚠️ स्टाफ व्यू अभी एडमिन द्वारा सिंक नहीं किया गया है।';
-      } else {
-        if (errEl) errEl.textContent = '⚠️ कनेक्शन त्रुटि: ' + (err.message || 'पुनः प्रयास करें');
-      }
+      if (err.message === 'INVALID_PIN') { if (errEl) errEl.textContent = '❌ गलत PIN! कृपया सही PIN दर्ज करें।'; }
+      else if (err.message === 'STAFF_NOT_PUBLISHED') { if (errEl) errEl.textContent = '⚠️ स्टाफ व्यू अभी एडमिन द्वारा सिंक नहीं किया गया है।'; }
+      else { if (errEl) errEl.textContent = '⚠️ कनेक्शन त्रुटि: ' + (err.message || 'पुनः प्रयास करें'); }
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '🔓 लॉग-इन एवं सिंक करें'; }
+      if (btn) { btn.disabled = false; btn.textContent = '🔓 PIN से लॉग-इन करें'; }
     }
   };
 
   MBHS.lockNow = function () {
     clearUnsubs();
-    MBHS.role = null;
-    MBHS.pin = '';
+    MBHS.role = null; MBHS.pin = ''; MBHS.actorEmail = '';
     sessionStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(REMEMBER_KEY);
+    if (auth && auth.currentUser) { auth.signOut().catch(() => {}); }
     location.reload();
   };
 
@@ -1112,11 +1399,25 @@
     MBHS.mountShell(pageName);
 
     let saved = null;
-    try {
-      saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(REMEMBER_KEY) || 'null');
-    } catch (e) {}
+    try { saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(REMEMBER_KEY) || 'null'); } catch (e) {}
 
-    if (saved && saved.pin) {
+    if (saved && saved.mode === 'email' && saved.pin && auth) {
+      let handled = false;
+      const unsubAuth = auth.onAuthStateChanged(user => {
+        if (handled) return;
+        handled = true;
+        unsubAuth();
+        if (user) {
+          MBHS.submitEmailLogin(saved);
+        } else {
+          MBHS.switchLoginTab('email');
+          const emEl = document.getElementById('email-login-addr');
+          const pEl = document.getElementById('email-login-pin');
+          if (emEl) emEl.value = saved.email || '';
+          if (pEl) pEl.value = saved.pin || '';
+        }
+      });
+    } else if (saved && saved.pin) {
       const inp = document.getElementById('pin-input');
       if (inp) inp.value = saved.pin;
       MBHS.submitPin(saved.pin);

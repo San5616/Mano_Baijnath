@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="app-style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="app-core.js"></script>
   <style id="dynamic-page-style">
     @page { size: A4 landscape; margin: 0.6cm 0.6cm 0.5cm 1.5cm; }
@@ -430,7 +431,7 @@
     }
 
     function refreshAll() {
-      const isAdmin = MBHS.role === 'admin';
+      const isAdmin = MBHS.can('absentyEdit');
       const perms = MBHS.state.staffPermissions || {};
 
       // Subtab styles & counts
@@ -518,7 +519,7 @@
     }
 
     function onQuickHeaderInput() {
-      const target = MBHS.role === 'admin' ? MBHS.state.settings : staffLocal.settings;
+      const target = MBHS.isAdminOrCoAdmin() ? MBHS.state.settings : staffLocal.settings;
       const isBpsc = activeType === 'BPSC';
       const syncL = document.getElementById('q-sync-letter').checked;
       target.month = document.getElementById('q-month-txt').value;
@@ -534,7 +535,7 @@
       } else {
         target.letterExc = lVal; target.dateExc = dVal;
       }
-      if (MBHS.role === 'admin') MBHS.saveAdminState();
+      if (MBHS.can('absentyEdit')) MBHS.saveAdminState();
       renderPDF();
     }
 
@@ -715,6 +716,7 @@
         <button class="btn ${activeType === 'BPSC' ? 'btn-primary' : 'btn-exc'}" onclick="initiatePrint()">
           🖨️ प्रिंट / PDF सेव (${listCount} • ${pagesCount} पेज)
         </button>
+        <button class="btn btn-light btn-sm" onclick="toggleAbsFitMode()">${MBHS.mobileFitMode ? "🔍 100% ज़ूम" : "📱 स्क्रीन फ़िट"}</button>
 
         <div class="ctrl-group" style="background:#eff6ff; border-color:#93c5fd;">
           <span>बायाँ:</span>
@@ -794,33 +796,33 @@
     }
 
     function adjustPrint(key, delta, min, max) {
-      const target = MBHS.role === 'admin' ? MBHS.state.settings : staffLocal.settings;
+      const target = MBHS.isAdminOrCoAdmin() ? MBHS.state.settings : staffLocal.settings;
       const cur = Number(getEffSettings()[key] ?? 0);
       target[key] = Math.min(max, Math.max(min, Math.round((cur + delta) * 10) / 10));
       applyTypography();
-      if (MBHS.role === 'admin') MBHS.saveAdminState();
+      if (MBHS.can('absentyEdit')) MBHS.saveAdminState();
       renderPrintControls();
       renderPDF();
     }
 
     function setPrint(key, val) {
-      const target = MBHS.role === 'admin' ? MBHS.state.settings : staffLocal.settings;
+      const target = MBHS.isAdminOrCoAdmin() ? MBHS.state.settings : staffLocal.settings;
       target[key] = val;
       applyTypography();
-      if (MBHS.role === 'admin') MBHS.saveAdminState();
+      if (MBHS.can('absentyEdit')) MBHS.saveAdminState();
       renderPrintControls();
       renderPDF();
     }
 
     function applyPrintPreset(mode) {
-      const target = MBHS.role === 'admin' ? MBHS.state.settings : staffLocal.settings;
+      const target = MBHS.isAdminOrCoAdmin() ? MBHS.state.settings : staffLocal.settings;
       if (mode === 'BIG10') {
         Object.assign(target, { rowsPerPage: 10, fontSize: 9.0, headerSize: 12.5, rowHeight: 28, padBlankRows: true, notesMode: 'every' });
       } else {
         Object.assign(target, { rowsPerPage: 999, fontSize: 7.0, headerSize: 10.5, rowHeight: 19, padBlankRows: false, notesMode: 'last' });
       }
       applyTypography();
-      if (MBHS.role === 'admin') MBHS.saveAdminState(true);
+      if (MBHS.can('absentyEdit')) MBHS.saveAdminState(true);
       renderPrintControls();
       renderPDF();
     }
@@ -987,6 +989,13 @@
           </div>
         `;
       }).join('');
+      MBHS.fitSheetsToViewport('#pdf-preview');
+    }
+
+    function toggleAbsFitMode() {
+      MBHS.mobileFitMode = !MBHS.mobileFitMode;
+      renderPrintControls();
+      MBHS.fitSheetsToViewport('#pdf-preview');
     }
 
     function initiatePrint() {
@@ -1013,7 +1022,7 @@
     function proceedPrint() { closePrintWarn(); setTimeout(() => window.print(), 70); }
 
     async function saveMonthlyArchive() {
-      if (MBHS.role !== 'admin') return;
+      if (!MBHS.can('absentyEdit')) return;
       const s = MBHS.state.settings;
       const label = prompt('इस मासिक आर्काइव का नाम लिखें (जैसे: दिसम्बर 2026):', `${s.month || 'माह'} 20${s.year || '26'}`);
       if (!label || !label.trim()) return;

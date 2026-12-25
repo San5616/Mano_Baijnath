@@ -616,3 +616,130 @@ body {
   .brand h1 { font-size: 0.92rem; }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ===== V11: MOBILE AUTO-FIT PRINT PREVIEW SCALER ===== */
+.sheets-viewport {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 20px;
+}
+.sheets-viewport.fit-mobile-active {
+  overflow-x: hidden;
+}
+.sheet-scale-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: visible;
+  margin-bottom: 14px;
+}
+.sheet-scale-wrap .pdf-sheet {
+  margin: 0 !important;
+  transform-origin: top center;
+  flex-shrink: 0;
+}
+
+/* Dual-Tab Auth Login Card */
+.auth-tabs {
+  display: flex;
+  gap: 5px;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+.auth-tab-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 7px 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 7px;
+  cursor: pointer;
+  color: #475569;
+  font-family: inherit;
+}
+.auth-tab-btn.active {
+  background: #fff;
+  color: var(--primary-dark);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+/* Frozen Month Column for Arrear Editor Table (works on BOTH Mobile & Desktop!) */
+.ed-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+  position: relative;
+}
+table.ed-tbl {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+table.ed-tbl .ed-freeze-1 {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: #ffffff;
+  min-width: 32px;
+  max-width: 34px;
+}
+table.ed-tbl .ed-freeze-2 {
+  position: sticky;
+  left: 33px;
+  z-index: 4;
+  background: #ffffff;
+  box-shadow: 3px 0 6px -2px rgba(15, 23, 42, 0.18);
+}
+table.ed-tbl thead .ed-freeze-1,
+table.ed-tbl thead .ed-freeze-2 {
+  z-index: 7;
+  background: #f8fafc;
+}
+table.ed-tbl tr.row-out-range .ed-freeze-1,
+table.ed-tbl tr.row-out-range .ed-freeze-2 {
+  background: #f8fafc;
+}
+
+/* Mobile-Fixed PDF.js Canvas Cards (Prevent Vertical Compression!) */
+.pdf-canvas-card {
+  flex-shrink: 0 !important;
+  width: auto;
+  max-width: 100%;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+.pdf-canvas-card canvas {
+  display: block;
+  flex-shrink: 0;
+  max-width: 100%;
+  height: auto !important;
+}
+
+body.pdf-capturing .sheet-scale-wrap {
+  height: auto !important;
+  display: block !important;
+}
+body.pdf-capturing .sheet-scale-wrap .pdf-sheet {
+  transform: none !important;
+  margin: 0 auto !important;
+}
+
+@media print {
+  .sheet-scale-wrap {
+    height: auto !important;
+    display: block !important;
+    margin: 0 !important;
+  }
+  .sheet-scale-wrap .pdf-sheet {
+    transform: none !important;
+    margin: 0 !important;
+  }
+}

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="app-style.css" />
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <script src="app-core.js"></script>
   <style id="pb-page-style">
@@ -234,7 +235,7 @@
 
     function initPage() {
       buildDefaultColumns();
-      if (MBHS.role !== 'admin') {
+      if (!MBHS.isAdminOrCoAdmin()) {
         document.getElementById('btn-save-tpl').classList.add('hidden');
         document.getElementById('btn-del-tpl').classList.add('hidden');
       }
@@ -279,6 +280,7 @@
     function renderControls() {
       document.getElementById('pb-controls').innerHTML = `
         <button class="btn btn-primary" onclick="window.print()">🖨️ प्रिंट / PDF सेव</button>
+        <button class="btn btn-light btn-sm" onclick="togglePbFitMode()">${MBHS.mobileFitMode ? "🔍 100% ज़ूम" : "📱 स्क्रीन फ़िट"}</button>
         <button class="btn btn-exc" onclick="exportExcel()">📊 Excel (.xlsx)</button>
 
         <div class="ctrl-group">
@@ -405,6 +407,13 @@
           ` : ''}
         </div>
       `;
+      MBHS.fitSheetsToViewport('#pb-preview');
+    }
+
+    function togglePbFitMode() {
+      MBHS.mobileFitMode = !MBHS.mobileFitMode;
+      renderControls();
+      MBHS.fitSheetsToViewport('#pb-preview');
     }
 
     function exportExcel() {
@@ -430,7 +439,7 @@
     }
 
     async function saveCurrentTemplate() {
-      if (MBHS.role !== 'admin') return;
+      if (!MBHS.isAdminOrCoAdmin()) return;
       const defName = document.getElementById('pb-title').value.trim() || 'रिपोर्ट टेम्पलेट';
       const name = prompt('इस रिपोर्ट टेम्पलेट का नाम लिखें:', defName);
       if (!name || !name.trim()) return;
@@ -468,7 +477,7 @@
     }
 
     async function deleteSelectedTemplate() {
-      if (MBHS.role !== 'admin') return;
+      if (!MBHS.isAdminOrCoAdmin()) return;
       const id = document.getElementById('tpl-select').value;
       if (!id || !confirm('यह टेम्पलेट हटाएँ?')) return;
       await MBHS.adminReportsCol().doc(id).delete();
