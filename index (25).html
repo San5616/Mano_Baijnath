@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>मानो बैजनाथ +2 उच्च विद्यालय — एडमिन पोर्टल</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="app-style.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="app-core.js"></script>
+  <style>
+    .lock-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      margin-bottom: 12px;
+    }
+    .lock-bar.mode-ABSENTY_ONLY { background: #fffbeb; border-color: #f59e0b; }
+    .lock-bar.mode-FULL { background: #fef2f2; border-color: #ef4444; }
+    .lock-status-txt { font-size: 0.82rem; font-weight: 700; }
+
+    .view-toggle {
+      display: inline-flex;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 8px;
+      gap: 2px;
+    }
+    .view-toggle button {
+      border: none;
+      background: transparent;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+      color: #475569;
+      font-family: inherit;
+    }
+    .view-toggle button.active { background: #fff; color: var(--primary-dark); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+    }
+    table.dir-table {
+      width: 2015px;
+      min-width: 2015px;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.82rem;
+    }
+    col.d-sl    { width: 46px; }
+    col.d-name  { width: 222px; }
+    col.d-class { width: 84px; }
+    col.d-type  { width: 92px; }
+    col.d-tid   { width: 158px; }
+    col.d-empid { width: 132px; }
+    col.d-pran  { width: 148px; }
+    col.d-dojs  { width: 154px; }
+    col.d-dojex { width: 154px; }
+    col.d-dojc  { width: 204px; }
+    col.d-mob   { width: 132px; }
+    col.d-basic { width: 94px; }
+    col.d-hra   { width: 88px; }
+    col.d-abs   { width: 82px; }
+    col.d-route { width: 146px; }
+    col.d-lock  { width: 84px; }
+    col.d-edit  { width: 126px; }
+
+    table.dir-table th {
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 7px;
+      border-bottom: 2px solid var(--border);
+      border-right: 1px solid #e2e8f0;
+      white-space: nowrap;
+      font-size: 0.74rem;
+    }
+    table.dir-table td {
+      padding: 7px 6px;
+      border-bottom: 1px solid #e2e8f0;
+      border-right: 1px solid #f1f5f9;
+      vertical-align: middle;
+      background: #ffffff;
+    }
+    table.dir-table tr:hover td { background: #f8fafc; }
+    table.dir-table tr.row-transferred td { background: #fef2f2; }
+    table.dir-table tr.row-incomplete td { background: #fffbeb; }
+    table.dir-table tr.row-locked td { background: #f8fafc; }
+
+    @media (min-width: 900px) {
+      table.dir-table th.col-sticky-1, table.dir-table td.col-sticky-1 { position: sticky; left: 0; z-index: 5; }
+      table.dir-table th.col-sticky-2, table.dir-table td.col-sticky-2 { position: sticky; left: 46px; z-index: 5; box-shadow: 2px 0 6px -2px rgba(15,23,42,0.14); }
+      table.dir-table th.col-sticky-1, table.dir-table th.col-sticky-2 { z-index: 7; background: #f8fafc; }
+    }
+
+    .route-select {
+      width: 100%;
+      font-weight: 700;
+      border-width: 2px;
+      padding: 5px;
+      border-radius: 7px;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .route-select:disabled { opacity: 0.65; cursor: not-allowed; }
+    .route-BPSC { border-color: #2563eb; background: #eff6ff; color: #1e40af; }
+    .route-EXC { border-color: #059669; background: #ecfdf5; color: #065f46; }
+    .route-TRANSFERRED { border-color: #dc2626; background: #fef2f2; color: #991b1b; }
+
+    .lock-btn {
+      width: 100%;
+      padding: 5px;
+      border-radius: 7px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-family: inherit;
+    }
+    .lock-btn.is-locked { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+
+    .teacher-name-wrap { display: flex; align-items: center; gap: 8px; }
+    .avatar-mini {
+      width: 34px;
+      height: 38px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid #cbd5e1;
+      flex-shrink: 0;
+    }
+    .teacher-name-cell { font-weight: 700; color: #0f172a; font-size: 0.83rem; line-height: 1.2; }
+    .teacher-sub { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+    .smart-alert {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 3px;
+      font-size: 0.68rem;
+      color: #92400e;
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      padding: 1px 5px;
+      border-radius: 5px;
+      line-height: 1.25;
+    }
+    .doj-flex { display: flex; align-items: center; gap: 4px; }
+    .btn-copy-svc {
+      padding: 4px 6px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      border: 1px solid #93c5fd;
+      background: #eff6ff;
+      color: #1e40af;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+    .btn-copy-svc:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Cards View */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(315px, 1fr));
+      gap: 10px;
+    }
+    .t-card {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 11px 12px;
+      box-shadow: 0 1px 4px rgba(15,23,42,0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .t-card.card-incomplete { border-color: #f59e0b; background: #fffdf5; }
+    .t-card.card-transferred { border-color: #fca5a5; background: #fef2f2; }
+    .t-card.card-locked { border-left: 4px solid #f59e0b; }
+    .t-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 7px; }
+    .t-card-meta { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px 8px; font-size: 0.77rem; }
+    .t-kv { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 7px; }
+    .t-kv .k { display: block; font-size: 0.66rem; color: #64748b; font-weight: 600; }
+    .t-kv .v { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; word-break: break-all; }
+    .t-kv.kv-miss { background: #fffbeb; border-color: #fcd34d; }
+
+    /* Staff Permissions Panel */
+    .perm-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+      gap: 7px;
+      margin-top: 8px;
+    }
+    .perm-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-size: 0.79rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .perm-item input { width: 16px; height: 16px; accent-color: var(--primary); }
+
+    /* Modal Photo & Docs */
+    .photo-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .photo-preview {
+      width: 66px;
+      height: 78px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1.5px solid #cbd5e1;
+      background: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      color: #94a3b8;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .doc-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-size: 0.8rem;
+    }
+    .sub-sec-hdr {
+      font-size: 0.83rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin: 14px 0 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    /* V11.1: Admin Power Hub Bar & Highlight Pulse */
+    .admin-power-hub {
+      background: linear-gradient(135deg, #1e1b4b 0%, #1e3a8a 60%, #065f46 100%);
+      color: #fff;
+      border-radius: 13px;
+      padding: 11px 13px;
+      margin-bottom: 12px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+    }
+    .admin-power-hub-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 9px;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+    .admin-hub-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .hub-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 0.77rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      text-decoration: none;
+      transition: background 0.14s, transform 0.12s;
+    }
+    .hub-btn:hover { background: rgba(255, 255, 255, 0.25); transform: translateY(-1px); }
+    .hub-btn .hb-cnt {
+      background: #fff;
+      color: #1e3a8a;
+      font-size: 0.69rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .hub-btn .hb-cnt.warn { background: #fde68a; color: #92400e; }
+    .hub-btn .hb-cnt.red { background: #fecaca; color: #991b1b; }
+    .hub-btn .hb-cnt.green { background: #a7f3d0; color: #065f46; }
+    .card-highlight-pulse {
+      outline: 3px solid #2563eb !important;
+      outline-offset: 2px;
+      transition: outline 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell" class="hidden">
+    <main class="container">
+
+      <!-- V11.1: MASTER ADMIN & CO-ADMIN POWER MENU HUB -->
+      <div class="admin-power-hub" id="admin-power-hub">
+        <div class="admin-power-hub-hdr">
+          <span id="hub-role-title">👑 Master Admin कंट्रोल सेंटर — सभी पावर एक जगह</span>
+          <span style="font-size:0.73rem; opacity:0.9;">किसी भी बटन पर क्लिक कर सीधे उसका पैनल खोलें</span>
+        </div>
+        <div class="admin-hub-pills">
+          <button type="button" class="hub-btn master-only-btn" onclick="openAdminSection('coadmin')">👑 Master Auth व Co-Admin <span class="hb-cnt" id="hb-auth">PIN</span></button>
+          <button type="button" class="hub-btn master-only-btn" onclick="openAdminSection('logs')">📜 Activity Log <span class="hb-cnt warn" id="hb-logs">0</span></button>
+          <button type="button" class="hub-btn" id="hb-btn-self" onclick="openAdminSection('self')">👨‍🏫 शिक्षक सेल्फ-पोर्टल <span class="hb-cnt red" id="hb-self">0</span></button>
+          <button type="button" class="hub-btn" id="hb-btn-public" onclick="openAdminSection('public')">🌐 बाहरी शिक्षक मॉनिटर <span class="hb-cnt" id="hb-pub">0</span></button>
+          <button type="button" class="hub-btn master-only-btn" onclick="openAdminSection('staff')">🔐 स्टाफ PIN व अनुमतियाँ</button>
+          <button type="button" class="hub-btn" onclick="openAdminSection('settings')">🏫 विद्यालय सेटिंग्स</button>
+          <button type="button" class="hub-btn" onclick="openAdminSection('archives')">🗄️ आर्काइव <span class="hb-cnt" id="hb-arch">0</span></button>
+          <button type="button" class="hub-btn master-only-btn" onclick="openAdminSection('rules')">📋 Firestore Rules</button>
+        </div>
+      </div>
+
+      <!-- STAFF DRAFT NOTIFICATION -->
+      <div id="staff-draft-banner" class="draft-banner hidden"></div>
+
+      <!-- MASTER LOCK BAR -->
+      <div class="lock-bar" id="master-lock-bar">
+        <div class="lock-status-txt" id="master-lock-label">🔓 एडिट मोड चालू है</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <select id="cfg-master-lock" class="inline-select" style="width:auto; font-weight:700;" onchange="setMasterLock(this.value)">
+            <option value="OFF">🔓 अनलॉक (सब एडिटेबल)</option>
+            <option value="ABSENTY_ONLY">🔐 मास्टर लॉक (केवल Absenty & Remarks)</option>
+            <option value="FULL">🔒 पूर्ण लॉक (कोई एडिट नहीं)</option>
+          </select>
+          <button class="btn btn-light btn-sm" onclick="bulkLockTeachers(true)">🔒 सभी लॉक</button>
+          <button class="btn btn-light btn-sm" onclick="bulkLockTeachers(false)">🔓 सभी अनलॉक</button>
+        </div>
+      </div>
+
+      <!-- KPI CARDS -->
+      <div class="kpi-grid">
+        <div class="kpi-card active-filter" id="kpi-ACTIVE" onclick="setFilter('ACTIVE')">
+          <div class="kpi-label">कुल सक्रिय शिक्षक</div>
+          <div class="kpi-val" style="color:#0f172a" id="kpi-val-active">0</div>
+          <div class="kpi-sub">मास्टर सूची (हमेशा A→Z)</div>
+        </div>
+        <div class="kpi-card" id="kpi-BPSC" onclick="setFilter('BPSC')">
+          <div class="kpi-label">BPSC शिक्षक (1-12)</div>
+          <div class="kpi-val" style="color:#1d4ed8" id="kpi-val-bpsc">0</div>
+          <div class="kpi-sub">स्वतंत्र क्रम (absenty.html)</div>
+        </div>
+        <div class="kpi-card" id="kpi-EXC" onclick="setFilter('EXC')">
+          <div class="kpi-label">विशिष्ट शिक्षक (9-12)</div>
+          <div class="kpi-val" style="color:#047857" id="kpi-val-exc">0</div>
+          <div class="kpi-sub">स्वतंत्र क्रम (absenty.html)</div>
+        </div>
+        <div class="kpi-card" id="kpi-INCOMPLETE" onclick="setFilter('INCOMPLETE')">
+          <div class="kpi-label">अधूरा डेटा</div>
+          <div class="kpi-val" style="color:#b45309" id="kpi-val-inc">0</div>
+          <div class="kpi-sub">भरते ही अलर्ट अपने आप हटेगा</div>
+        </div>
+        <div class="kpi-card" id="kpi-TRANSFERRED" onclick="setFilter('TRANSFERRED')">
+          <div class="kpi-label">ट्रांसफर / बाहर</div>
+          <div class="kpi-val" style="color:#b91c1c" id="kpi-val-tr">0</div>
+          <div class="kpi-sub">PDF में शामिल नहीं</div>
+        </div>
+      </div>
+
+      <!-- ADMIN: STAFF ACCESS & PERMISSIONS CONTROLLER -->
+      <div class="section-card master-only-card" id="staff-access-card" style="border-left:4px solid #6d28d9;">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>🔐 स्टाफ एक्सेस एवं अनुमतियाँ (स्टाफ PIN डालते ही क्या दिखेगा — यहीं से कंट्रोल करें)</span>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button class="btn btn-purple btn-sm" onclick="toggleStaffPanel()">⚙️ सेटिंग्स खोलें / बंद करें</button>
+            <a class="btn btn-light btn-sm" href="staff.html?preview=staff">👁️ स्टाफ व्यू प्रिव्यू</a>
+            <button class="btn btn-primary btn-sm" onclick="saveAndSyncStaffMirror()">🔄 स्टाफ व्यू सिंक करें</button>
+          </div>
+        </div>
+
+        <div id="staff-perm-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:12px;">
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="field">
+              <label>स्टाफ PIN (वही 6-अंकों का PIN जो Firebase Rules में YOUR_STAFF_PIN है)</label>
+              <input type="text" inputmode="numeric" id="sc-staff-pin" placeholder="जैसे: 258025" onchange="updateStaffConfigFromUI()" />
+            </div>
+            <div class="field" style="justify-content:flex-end;">
+              <button class="btn btn-light btn-sm" onclick="openRulesModal()">📋 Firebase Firestore Rules देखें</button>
+            </div>
+          </div>
+
+          <div style="font-size:0.8rem; font-weight:700; color:#4c1d95;">1. स्टाफ को कौन-कौन से मॉड्यूल / व्यू दिखें:</div>
+          <div class="perm-grid">
+            <label class="perm-item"><input type="checkbox" id="sp-viewAbsenty" onchange="updateStaffConfigFromUI()" /> 📄 अनुपस्थिति विवरणी (BPSC/विशिष्ट)</label>
+            <label class="perm-item"><input type="checkbox" id="sp-allowStaffEditAbsenty" onchange="updateStaffConfigFromUI()" /> ✏️ Absenty, माह, पत्रांक एडिट (प्रिंट हेतु)</label>
+            <label class="perm-item"><input type="checkbox" id="sp-allowStaffDraftSave" onchange="updateStaffConfigFromUI()" /> 💾 स्टाफ को मासिक ड्राफ्ट क्लाउड सेव</label>
+            <label class="perm-item"><input type="checkbox" id="sp-viewDirectory" onchange="updateStaffConfigFromUI()" /> 👥 शिक्षक सूची व्यू (केवल नीचे चुने कॉलम)</label>
+            <label class="perm-item"><input type="checkbox" id="sp-viewPrintBuilder" onchange="updateStaffConfigFromUI()" /> 🖨️ एडवांस्ड प्रिंट एवं Excel बिल्डर</label>
+            <label class="perm-item"><input type="checkbox" id="sp-viewArrear" onchange="updateStaffConfigFromUI()" /> 💰 एरियर, पे-स्लिप एवं शपथ पत्र</label>
+            <label class="perm-item"><input type="checkbox" id="sp-viewArchive" onchange="updateStaffConfigFromUI()" /> 🗄️ पिछले माह के आर्काइव देखना</label>
+          </div>
+
+          <div style="font-size:0.8rem; font-weight:700; color:#4c1d95; margin-top:12px;">2. स्टाफ को शिक्षकों के कौन-कौन से डेटा कॉलम दिखें (बंद कॉलम सर्वर पर भी नहीं भेजे जाएँगे):</div>
+          <div class="perm-grid">
+            <label class="perm-item"><input type="checkbox" id="vf-teacherClass" onchange="updateStaffConfigFromUI()" /> Class (9-10/11-12)</label>
+            <label class="perm-item"><input type="checkbox" id="vf-subType" onchange="updateStaffConfigFromUI()" /> TRE / EXC टाइप</label>
+            <label class="perm-item"><input type="checkbox" id="vf-teacherId" onchange="updateStaffConfigFromUI()" /> ESKS / Teacher ID</label>
+            <label class="perm-item"><input type="checkbox" id="vf-employeeId" onchange="updateStaffConfigFromUI()" /> Employee ID</label>
+            <label class="perm-item"><input type="checkbox" id="vf-pran" onchange="updateStaffConfigFromUI()" /> PRAN No</label>
+            <label class="perm-item"><input type="checkbox" id="vf-dojService" onchange="updateStaffConfigFromUI()" /> DOJ in Service</label>
+            <label class="perm-item"><input type="checkbox" id="vf-dojExclusive" onchange="updateStaffConfigFromUI()" /> DOJ Exclusive</label>
+            <label class="perm-item"><input type="checkbox" id="vf-dojCurrent" onchange="updateStaffConfigFromUI()" /> DOJ Current School</label>
+            <label class="perm-item"><input type="checkbox" id="vf-mobile" onchange="updateStaffConfigFromUI()" /> Mobile No</label>
+            <label class="perm-item"><input type="checkbox" id="vf-basicPay" onchange="updateStaffConfigFromUI()" /> Basic Pay</label>
+            <label class="perm-item"><input type="checkbox" id="vf-hraPct" onchange="updateStaffConfigFromUI()" /> HRA (%)</label>
+            <label class="perm-item"><input type="checkbox" id="vf-hra" onchange="updateStaffConfigFromUI()" /> HRA राशि (₹)</label>
+            <label class="perm-item"><input type="checkbox" id="vf-designation" onchange="updateStaffConfigFromUI()" /> पदनाम (Designation)</label>
+            <label class="perm-item"><input type="checkbox" id="vf-subject" onchange="updateStaffConfigFromUI()" /> विषय (Subject)</label>
+            <label class="perm-item"><input type="checkbox" id="vf-bankDetails" onchange="updateStaffConfigFromUI()" /> 🏦 बैंक खाता / IFSC</label>
+            <label class="perm-item"><input type="checkbox" id="vf-pan" onchange="updateStaffConfigFromUI()" /> 🪪 PAN नंबर</label>
+            <label class="perm-item"><input type="checkbox" id="vf-personalInfo" onchange="updateStaffConfigFromUI()" /> 🏠 पिता का नाम / पता / DOB</label>
+            <label class="perm-item"><input type="checkbox" id="vf-photo" onchange="updateStaffConfigFromUI()" /> 📸 पासपोर्ट फ़ोटो</label>
+            <label class="perm-item"><input type="checkbox" id="vf-documents" onchange="updateStaffConfigFromUI()" /> 📎 अपलोड PDF डॉक्यूमेंट्स</label>
+            <label class="perm-item"><input type="checkbox" id="vf-customFields" onchange="updateStaffConfigFromUI()" /> 🧩 कस्टम एक्स्ट्रा कॉलम</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCHOOL & MONTHLY HEADER SETTINGS -->
+      <div class="section-card" id="school-settings-card">
+        <div class="section-title">
+          <span>🏫 विद्यालय, संकुल एवं मासिक विवरण</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <label style="font-size:0.77rem; font-weight:600; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="cfg-sync-letter" onchange="updateSettingsFromUI()" />
+              एक ही पत्रांक/दिनांक
+            </label>
+            <button class="btn btn-purple btn-sm" onclick="saveMonthlyArchive()">📦 माह आर्काइव सेव</button>
+            <button class="btn btn-warn btn-sm" onclick="startNewMonth()">🗓️ नया महीना रीसेट</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field"><label>विद्यालय का नाम</label><input type="text" id="cfg-school" oninput="updateSettingsFromUI()" /></div>
+          <div class="field"><label>संकुल / पंचायत का नाम</label><input type="text" id="cfg-sankul" oninput="updateSettingsFromUI()" /></div>
+          <div class="field"><label>प्रखंड (Block — BEO हस्ताक्षर हेतु)</label><input type="text" id="cfg-block" placeholder="कोईलवर" oninput="updateSettingsFromUI()" /></div>
+          <div class="field"><label>जिला (District — नोटरी व BEO हेतु)</label><input type="text" id="cfg-district" placeholder="भोजपुर" oninput="updateSettingsFromUI()" /></div>
+          <div class="field"><label>प्र०अ० का नाम</label><input type="text" id="cfg-hm-name" oninput="updateSettingsFromUI()" /></div>
+          <div class="field"><label>प्र०अ० का मो०नं०</label><input type="text" inputmode="numeric" id="cfg-hm-mobile" oninput="updateSettingsFromUI()" /></div>
+          <div class="field">
+            <label>माह</label>
+            <div style="display:flex; gap:5px;">
+              <select id="cfg-month-select" onchange="onMonthPresetChange()" style="flex:1">
+                <option value="जनवरी">जनवरी</option><option value="फरवरी">फरवरी</option><option value="मार्च">मार्च</option>
+                <option value="अप्रैल">अप्रैल</option><option value="मई">मई</option><option value="जून">जून</option>
+                <option value="जुलाई">जुलाई</option><option value="अगस्त">अगस्त</option><option value="सितम्बर">सितम्बर</option>
+                <option value="अक्टूबर">अक्टूबर</option><option value="नवम्बर">नवम्बर</option><option value="दिसम्बर">दिसम्बर</option>
+                <option value="__CUSTOM__">कस्टम...</option>
+              </select>
+              <input type="text" id="cfg-month-custom" style="width:86px" oninput="updateSettingsFromUI()" />
+            </div>
+          </div>
+          <div class="field"><label>वर्ष (20__ के बाद)</label><input type="text" inputmode="numeric" id="cfg-year" maxlength="4" oninput="updateSettingsFromUI()" /></div>
+          <div class="field"><label>पत्रांक (BPSC)</label><input type="text" id="cfg-letter-bpsc" oninput="updateSettingsFromUI()" /></div>
+          <div class="field"><label>दिनांक (BPSC)</label><input type="date" id="cfg-date-bpsc" onchange="updateSettingsFromUI()" /></div>
+          <div class="field" id="wrap-letter-exc"><label>पत्रांक (विशिष्ट)</label><input type="text" id="cfg-letter-exc" oninput="updateSettingsFromUI()" /></div>
+          <div class="field" id="wrap-date-exc"><label>दिनांक (विशिष्ट)</label><input type="date" id="cfg-date-exc" onchange="updateSettingsFromUI()" /></div>
+        </div>
+      </div>
+
+      <!-- MASTER TEACHER DIRECTORY (ALWAYS A->Z ALPHABETICAL) -->
+      <div class="section-card">
+        <div class="section-title">
+          <span>👨‍🏫 मास्टर शिक्षक सूची (हमेशा A→Z अल्फाबेटिकल • PDF क्रम `absenty.html` में स्वतंत्र रहेगा)</span>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <div class="view-toggle">
+              <button id="btn-view-card" onclick="setViewMode('card')">📱 कार्ड</button>
+              <button id="btn-view-table" onclick="setViewMode('table')">📊 टेबल</button>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openModal(null)">➕ नया शिक्षक</button>
+            <button class="btn btn-purple btn-sm" onclick="openCustomFieldsModal()">🧩 कस्टम कॉलम</button>
+            <button class="btn btn-light btn-sm" onclick="exportCSV()">📥 CSV</button>
+            <button class="btn btn-light btn-sm" onclick="exportJSON()">💾 बैकअप</button>
+            <button class="btn btn-light btn-sm" onclick="document.getElementById('json-import').click()">📂 रीस्टोर</button>
+            <input type="file" id="json-import" accept=".json" class="hidden" onchange="importJSON(event)" />
+            <button class="btn btn-light btn-sm" onclick="document.getElementById('xlsx-import').click()">📊 e-Shikshakosh Excel</button>
+            <input type="file" id="xlsx-import" accept=".xlsx,.xls" class="hidden" onchange="importEShikshaExcel(event)" />
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input type="text" id="search-input" class="search-box" placeholder="🔍 नाम, ESKS ID, Employee ID, PRAN, Mobile, Subject खोजें..." oninput="renderDirectory()" />
+          <div class="filter-pills">
+            <button class="pill active" data-filter="ACTIVE" onclick="setFilter('ACTIVE')">सक्रिय</button>
+            <button class="pill" data-filter="BPSC" onclick="setFilter('BPSC')">BPSC</button>
+            <button class="pill" data-filter="EXC" onclick="setFilter('EXC')">विशिष्ट</button>
+            <button class="pill" data-filter="INCOMPLETE" onclick="setFilter('INCOMPLETE')">अधूरा</button>
+            <button class="pill" data-filter="TRANSFERRED" onclick="setFilter('TRANSFERRED')">ट्रांसफर</button>
+            <button class="pill" data-filter="ALL" onclick="setFilter('ALL')">सभी</button>
+          </div>
+        </div>
+
+        <div class="toolbar sub-bar">
+          <span style="font-size:0.76rem; font-weight:700; color:#334155;">⚡ शॉर्टकट:</span>
+          <button class="btn btn-light btn-sm" onclick="bulkAbsenty('NIL')">Absenty = NIL</button>
+          <button class="btn btn-light btn-sm" onclick="bulkAbsenty('0')">Absenty = 0</button>
+          <button class="btn btn-light btn-sm" onclick="bulkAbsenty('')">Absenty खाली</button>
+          <button class="btn btn-light btn-sm" onclick="bulkHra('10%')">सभी HRA = 10%</button>
+          <span style="margin-left:auto; font-size:0.74rem; color:var(--muted);">💡 DOJ Service → Current कॉपी करने के लिए हर शिक्षक के DOJ Current के बगल में `= Svc` बटन है।</span>
+        </div>
+
+        <!-- TABLE VIEW -->
+        <div id="dir-table-container" class="table-wrap">
+          <table class="dir-table">
+            <colgroup>
+              <col class="d-sl" /><col class="d-name" /><col class="d-class" /><col class="d-type" />
+              <col class="d-tid" /><col class="d-empid" /><col class="d-pran" /><col class="d-dojs" /><col class="d-dojex" /><col class="d-dojc" />
+              <col class="d-mob" /><col class="d-basic" /><col class="d-hra" /><col class="d-abs" />
+              <col class="d-route" /><col class="d-lock" /><col class="d-edit" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th class="col-sticky-1" style="text-align:center;">#</th>
+                <th class="col-sticky-2">शिक्षक का नाम / विषय</th>
+                <th>CLASS</th><th>TRE/EXC</th><th>ESKS ID</th><th>EMPLOYEE ID</th><th>PRAN NO</th>
+                <th>DOJ Service (📅)</th><th>DOJ EXCL (📅)</th><th>DOJ Current (📅 / =Svc)</th>
+                <th>Mobile No</th><th>Basic</th><th>HRA %</th><th>Absenty</th>
+                <th>किस PDF में?</th><th style="text-align:center;">लॉक</th><th style="text-align:center;">प्रोफ़ाइल / डॉक</th>
+              </tr>
+            </thead>
+            <tbody id="dir-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- CARD VIEW -->
+        <div id="dir-cards-container" class="cards-grid hidden"></div>
+      </div>
+
+      <!-- V11: MASTER ADMIN AUTH + CO-ADMIN ACCESS CONTROLLER (MASTER ONLY) -->
+      <div class="section-card master-only-card" id="coadmin-control-card" style="border-left:4px solid #0284c7;">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>👑 Master Auth एवं 🤝 Co-Admin नियंत्रण (अनुमतियाँ व सुरक्षा)</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-blue" id="master-auth-status-badge">PIN मोड</span>
+            <button class="btn btn-primary btn-sm" onclick="toggleSectionBox('coadmin-panel')">⚙️ Co-Admin सेटिंग्स</button>
+          </div>
+        </div>
+        <div id="coadmin-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:12px;">
+          <!-- Quick Master Email Auth Link -->
+          <div id="master-auth-link-box" style="background:#eff6ff; border:1px solid #93c5fd; border-radius:10px; padding:10px; margin-bottom:12px;">
+            <div style="font-size:0.8rem; font-weight:800; color:#1e3a8a; margin-bottom:6px;">🔐 Master Admin ईमेल वेरिफ़िकेशन (Activity Log व बाहरी शिक्षक मॉनिटर के लिए 1-बार साइन-इन)</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <input type="email" id="ma-link-email" class="inline-input" style="flex:1; min-width:170px;" placeholder="Master Admin Email" />
+              <input type="password" id="ma-link-pass" class="inline-input" style="flex:1; min-width:140px;" placeholder="Firebase Auth Password" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-ma-link" onclick="doLinkMasterEmail()">🔓 ईमेल लिंक करें</button>
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-bottom:10px;">
+            <div class="field"><label>Master Admin ईमेल (Rules के अनुसार)</label><input type="email" id="ca-master-email" placeholder="master@gmail.com" onchange="updateCoAdminConfigFromUI()" /></div>
+            <div class="field"><label>Co-Admin का नाम</label><input type="text" id="ca-name" placeholder="Co-Admin Name" onchange="updateCoAdminConfigFromUI()" /></div>
+            <div class="field"><label>Co-Admin ईमेल (Firebase Auth User)</label><input type="email" id="ca-email" placeholder="coadmin@gmail.com" onchange="updateCoAdminConfigFromUI()" /></div>
+            <div class="field" style="justify-content:flex-end;">
+              <label class="perm-item" style="background:#ecfdf5; border-color:#6ee7b7;">
+                <input type="checkbox" id="ca-enabled" onchange="updateCoAdminConfigFromUI()" /> ✅ Co-Admin एक्सेस चालू (अनटिक = Pause)
+              </label>
+            </div>
+          </div>
+
+          <div style="font-size:0.8rem; font-weight:700; color:#0369a1;">Co-Admin को मॉड्यूल-वार अधिकार (उनका हर काम Activity Log में रिकॉर्ड होगा):</div>
+          <div class="perm-grid">
+            <label class="perm-item"><input type="checkbox" id="cap-absentyView" onchange="updateCoAdminConfigFromUI()" /> 📄 अनुपस्थिति देखना (View)</label>
+            <label class="perm-item"><input type="checkbox" id="cap-absentyEdit" onchange="updateCoAdminConfigFromUI()" /> ✏️ अनुपस्थिति एडिट व सॉर्ट</label>
+            <label class="perm-item"><input type="checkbox" id="cap-directoryView" onchange="updateCoAdminConfigFromUI()" /> 👥 शिक्षक सूची देखना</label>
+            <label class="perm-item"><input type="checkbox" id="cap-directoryEdit" onchange="updateCoAdminConfigFromUI()" /> ✏️ शिक्षक प्रोफ़ाइल एडिट</label>
+            <label class="perm-item"><input type="checkbox" id="cap-directoryDelete" onchange="updateCoAdminConfigFromUI()" /> 🗑️ शिक्षक डिलीट अधिकार</label>
+            <label class="perm-item"><input type="checkbox" id="cap-arrearView" onchange="updateCoAdminConfigFromUI()" /> 💰 एरियर देखना</label>
+            <label class="perm-item"><input type="checkbox" id="cap-arrearEdit" onchange="updateCoAdminConfigFromUI()" /> ✏️ एरियर बनाना / सेव / PDF</label>
+            <label class="perm-item"><input type="checkbox" id="cap-printBuilderView" onchange="updateCoAdminConfigFromUI()" /> 🖨️ प्रिंट एवं Excel बिल्डर</label>
+            <label class="perm-item"><input type="checkbox" id="cap-teacherApprovalsView" onchange="updateCoAdminConfigFromUI()" /> 📩 शिक्षक अपडेट देखना</label>
+            <label class="perm-item"><input type="checkbox" id="cap-teacherApprovalsApprove" onchange="updateCoAdminConfigFromUI()" /> ✅ शिक्षक अपडेट Approve करना</label>
+            <label class="perm-item"><input type="checkbox" id="cap-publicMonitorView" onchange="updateCoAdminConfigFromUI()" /> 🌐 बाहरी शिक्षक मॉनिटर देखना</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- V11: SCHOOL TEACHERS SELF-PORTAL (teacher.html) + MODE B APPROVALS -->
+      <div class="section-card" id="teacher-self-card" style="border-left:4px solid #059669;">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>👨‍🏫 स्कूल शिक्षक सेल्फ-पोर्टल (teacher.html) एवं मोड-B अपडेट्स <span class="badge badge-warn" id="self-pending-badge">0 अपडेट</span></span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <a class="btn btn-light btn-sm" href="teacher.html" target="_blank">🔗 teacher.html खोलें</a>
+            <button class="btn btn-exc btn-sm master-only-btn" onclick="MBHS.publishTeacherSelfPortals(true)">🔄 सभी शिक्षकों का सेल्फ-पोर्टल सिंक करें</button>
+            <button class="btn btn-light btn-sm" onclick="toggleSectionBox('teacher-self-panel')">⚙️ खोलें / बंद करें</button>
+          </div>
+        </div>
+        <div id="teacher-self-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:12px;">
+          <div id="self-updates-queue" style="margin-bottom:12px;"></div>
+          <div style="font-size:0.8rem; font-weight:800; color:#065f46; margin-bottom:6px;">🔐 शिक्षक सेल्फ-लॉगिन PIN एवं एक्सेस सूची (डिफ़ॉल्ट: PRAN/ESKS/Mobile के अंतिम 4 अंक → पहले लॉगिन पर बदलाव अनिवार्य):</div>
+          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+              <thead>
+                <tr style="background:#f8fafc; text-align:left;">
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">शिक्षक</th>
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">लॉग-इन (Mobile / ESKS)</th>
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">PIN स्थिति</th>
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">एक्सेस</th>
+                  <th style="padding:7px; border-bottom:1px solid #cbd5e1;">कार्रवाई</th>
+                </tr>
+              </thead>
+              <tbody id="self-teachers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- V11: IMMUTABLE ACTIVITY LOG (MASTER ADMIN ONLY) -->
+      <div class="section-card master-only-card" id="activity-log-card" style="border-left:4px solid #d97706;">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>📜 एक्टिविटी लॉग (Co-Admin व शिक्षक गतिविधियाँ — छेड़छाड़-रोधी) <span class="badge badge-warn" id="act-log-cnt">0</span></span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-light btn-sm" onclick="exportActivityLogsCSV()">📥 लॉग CSV</button>
+            <button class="btn btn-warn btn-sm" onclick="toggleSectionBox('activity-log-panel')">👁️ लॉग देखें / बंद करें</button>
+          </div>
+        </div>
+        <div id="activity-log-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:10px;">
+          <div class="toolbar">
+            <select id="act-filter-role" class="inline-select" style="width:auto;" onchange="renderActivityLogs()">
+              <option value="ALL">सभी उपयोगकर्ता</option>
+              <option value="coadmin">केवल Co-Admin</option>
+              <option value="teacher">केवल स्कूल शिक्षक (Mode B)</option>
+              <option value="admin">केवल Master Admin</option>
+            </select>
+            <input type="text" id="act-search" class="search-box" placeholder="🔍 नाम, मॉड्यूल या कार्य खोजें..." oninput="renderActivityLogs()" />
+          </div>
+          <div style="max-height:320px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.77rem;">
+              <thead>
+                <tr style="background:#fffbeb; text-align:left;">
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">समय</th>
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">किसने किया</th>
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">मॉड्यूल / कार्य</th>
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">शिक्षक / बदलाव</th>
+                  <th style="padding:6px; border-bottom:1px solid #fcd34d;">Revert</th>
+                </tr>
+              </thead>
+              <tbody id="act-log-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- V11: EXTERNAL BIHAR PUBLIC ARREAR MONITOR (MASTER / PERMITTED CO-ADMIN) -->
+      <div class="section-card" id="public-monitor-card" style="border-left:4px solid #7c3aed;">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>🌐 बाहरी विद्यालय शिक्षक मॉनिटर (bihar-arrear.html) <span class="badge badge-purple" id="pub-users-cnt">0 शिक्षक</span></span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <a class="btn btn-light btn-sm" href="bihar-arrear.html" target="_blank">🔗 पब्लिक लिंक खोलें</a>
+            <button class="btn btn-purple btn-sm" onclick="toggleSectionBox('public-monitor-panel')">👁️ सूची देखें / बंद करें</button>
+          </div>
+        </div>
+        <div id="public-monitor-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:10px;">
+          <div class="toolbar">
+            <input type="text" id="pub-search" class="search-box" placeholder="🔍 नाम, विद्यालय, प्रखंड, जिला, Employee ID या Mobile खोजें..." oninput="renderPublicMonitor()" />
+          </div>
+          <div style="max-height:340px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+              <thead>
+                <tr style="background:#f5f3ff; text-align:left;">
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">शिक्षक / Employee ID</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">विद्यालय / प्रखंड / जिला</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">अवधि</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">Net Arrear (₹)</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">अंतिम अपडेट</th>
+                  <th style="padding:7px; border-bottom:1px solid #ddd6fe;">कार्रवाई</th>
+                </tr>
+              </thead>
+              <tbody id="pub-users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- MONTHLY ARCHIVES CARD -->
+      <div class="section-card" id="archives-card">
+        <div class="section-title">
+          <span>🗄️ मासिक अनुपस्थिति आर्काइव (<span id="arch-cnt">0</span>)</span>
+          <button class="btn btn-purple btn-sm" onclick="saveMonthlyArchive()">📦 वर्तमान माह सेव करें</button>
+        </div>
+        <div id="archive-list" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:10px;"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ==================== TEACHER FULL PROFILE + CLOUDINARY PHOTO & PDF MODAL ==================== -->
+  <div class="modal-backdrop" id="teacher-modal">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h3 id="modal-title">✏️ शिक्षक प्रोफ़ाइल</h3>
+        <button class="btn btn-light btn-sm" data-always-enabled="1" onclick="closeModal()">✕ बंद करें</button>
+      </div>
+      <div id="modal-lock-notice" class="hidden" style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:8px 11px; border-radius:8px; font-size:0.8rem; font-weight:600; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <span id="modal-lock-notice-txt"></span>
+        <button class="btn btn-warn btn-sm" id="modal-quick-unlock-btn" data-always-enabled="1" onclick="unlockTeacherInModal()">🔓 अभी अनलॉक करें</button>
+      </div>
+      <input type="hidden" id="m-id" />
+
+      <!-- CLOUDINARY PASSPORT PHOTO -->
+      <div class="photo-box">
+        <div class="photo-preview" id="m-photo-preview">👤</div>
+        <div style="flex:1;">
+          <div style="font-size:0.82rem; font-weight:700;">📸 पासपोर्ट फ़ोटो (Cloudinary — ऑटो कंप्रेस्ड ~60 KB)</div>
+          <div style="font-size:0.72rem; color:var(--muted); margin-bottom:6px;">सीधे मोबाइल गैलरी या कैमरे से अपलोड करें।</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-upload-photo" onclick="document.getElementById('m-photo-file').click()">📤 फ़ोटो अपलोड</button>
+            <button type="button" class="btn btn-danger btn-sm hidden" id="btn-remove-photo" onclick="removeModalPhoto()">🗑️ हटाएँ</button>
+            <input type="file" id="m-photo-file" accept="image/*" class="hidden" onchange="onPhotoSelected(event)" />
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-sec-hdr">1. मूल एवं सेवा विवरण</div>
+      <div class="form-grid">
+        <div class="field"><label>शिक्षक का नाम *</label><input type="text" id="m-name" /></div>
+        <div class="field">
+          <label>PDF श्रेणी</label>
+          <select id="m-target" onchange="onModalTargetChange()">
+            <option value="BPSC">🟦 BPSC (1-12)</option>
+            <option value="EXC">🟩 विशिष्ट (9-12)</option>
+            <option value="TRANSFERRED">🟥 Transferred</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>CLASS</label>
+          <select id="m-class">
+            <option value="">-- चुनें --</option>
+            <option value="1-5">1-5</option><option value="6-8">6-8</option><option value="1-8">1-8</option>
+            <option value="9-10">9-10</option><option value="11-12">11-12</option>
+          </select>
+        </div>
+        <div class="field"><label>TRE / EXC</label><select id="m-subtype"></select></div>
+        <div class="field"><label>Designation (पदनाम)</label><input type="text" id="m-desig" placeholder="PGT / TGT" /></div>
+        <div class="field"><label>Subject (विषय)</label><input type="text" id="m-subj" /></div>
+        <div class="field"><label>ESKS ID (e-Shikshakosh)</label><input type="text" inputmode="numeric" id="m-tid" /></div>
+        <div class="field"><label>EMPLOYEE ID (HRMS — PDF से ऑटो-सिंक)</label><input type="text" id="m-empId" placeholder="जैसे: 40123456" /></div>
+        <div class="field"><label>PRAN NO (12 अंक)</label><input type="text" inputmode="numeric" id="m-pran" /></div>
+        <div class="field"><label>DOJ in Service</label><input type="date" id="m-dojs" /></div>
+        <div class="field"><label>DOJ EXCL (Exclusive Teacher)</label><input type="date" id="m-dojExcl" /></div>
+        <div class="field">
+          <label>DOJ in Current School <button type="button" class="btn-copy-svc" style="margin-left:4px;" onclick="copyServiceToCurrentInModal()">= Service</button></label>
+          <input type="date" id="m-dojc" />
+        </div>
+        <div class="field"><label>Mobile No</label><input type="text" inputmode="numeric" id="m-mob" /></div>
+        <div class="field" id="m-altmob-wrap" style="display:none;">
+          <label>वैकल्पिक पुराना मोबाइल</label>
+          <button type="button" class="btn btn-warn btn-sm" id="m-altmob-btn" onclick="swapAltMobile()"></button>
+        </div>
+        <div class="field"><label>BASIC PAY (₹)</label><input type="number" id="m-basic" oninput="autoCalcHraModal()" /></div>
+        <div class="field">
+          <label>HRA %</label>
+          <select id="m-hrapct" onchange="autoCalcHraModal()">
+            <option value="10%">10%</option><option value="5%">5%</option><option value="7.5%">7.5%</option>
+            <option value="8%">8%</option><option value="4%">4%</option><option value="0%">0%</option>
+          </select>
+        </div>
+        <div class="field"><label>HRA राशि (₹)</label><input type="number" id="m-hra" /></div>
+        <div class="field"><label>ABSENTY</label><input type="text" id="m-abs" /></div>
+        <div class="field"><label>REMARKS</label><input type="text" id="m-rem" /></div>
+      </div>
+
+      <div class="sub-sec-hdr">2. बैंक, PAN एवं शपथ पत्र विवरण (केवल एडमिन — स्टाफ से छिपा)</div>
+      <div class="form-grid">
+        <div class="field"><label>बैंक का नाम</label><input type="text" id="m-bankName" placeholder="STATE BANK OF INDIA" /></div>
+        <div class="field"><label>बैंक खाता संख्या (Account No)</label><input type="text" inputmode="numeric" id="m-bankAccount" /></div>
+        <div class="field"><label>IFSC कोड</label><input type="text" id="m-ifsc" placeholder="SBIN0003267" /></div>
+        <div class="field"><label>PAN नंबर</label><input type="text" id="m-pan" /></div>
+        <div class="field"><label>पिता / पति का नाम (शपथ पत्र हेतु)</label><input type="text" id="m-fatherName" /></div>
+        <div class="field"><label>स्थायी पता (ग्राम, पोस्ट, थाना, जिला, पिन)</label><input type="text" id="m-address" /></div>
+        <div class="field"><label>जन्म तिथि (DOB)</label><input type="date" id="m-dob" /></div>
+        <div class="field"><label>सेवानिवृत्ति तिथि (Retirement)</label><input type="date" id="m-retirementDate" /></div>
+      </div>
+
+      <!-- DYNAMIC CUSTOM COLUMNS -->
+      <div id="m-custom-section" class="hidden">
+        <div class="sub-sec-hdr">3. अतिरिक्त कस्टम कॉलम</div>
+        <div class="form-grid" id="m-custom-grid"></div>
+      </div>
+
+      <!-- CLOUDINARY MULTIPLE PDF DOCUMENTS -->
+      <div class="sub-sec-hdr">4. अपलोड PDF एवं दस्तावेज़ (Cloudinary — एक से अधिक PDF जोड़ें)</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+        <input type="text" id="m-doc-label" class="inline-input" style="flex:1; min-width:160px;" placeholder="दस्तावेज़ का नाम (जैसे: Yearly Pay Slip 25-26, Joining Letter)" />
+        <button type="button" class="btn btn-exc btn-sm" id="btn-upload-doc" onclick="document.getElementById('m-doc-file').click()">📎 PDF / फ़ोटो अपलोड</button>
+        <input type="file" id="m-doc-file" accept=".pdf,image/*" class="hidden" onchange="onDocSelected(event)" />
+      </div>
+      <div id="m-docs-list"></div>
+
+      <div class="modal-footer">
+        <button class="btn btn-danger btn-sm" id="m-delete-btn" onclick="deleteTeacherFromModal()">🗑️ हटाएँ</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-light" data-always-enabled="1" onclick="closeModal()">रद्द करें</button>
+          <button class="btn btn-primary" id="m-save-btn" onclick="saveTeacherFromModal()">💾 सेव करें</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GLOBAL CUSTOM COLUMNS MANAGER MODAL ==================== -->
+  <div class="modal-backdrop" id="custom-fields-modal">
+    <div class="modal modal-sm">
+      <div class="modal-hdr">
+        <h3>🧩 अतिरिक्त कस्टम कॉलम मैनेज करें</h3>
+        <button class="btn btn-light btn-sm" onclick="document.getElementById('custom-fields-modal').classList.remove('open')">✕</button>
+      </div>
+      <p style="font-size:0.79rem; color:var(--muted); margin:0 0 10px;">
+        यहाँ कोई नया कॉलम (जैसे: <em>Joining Letter No, Blood Group, Category, Qualification</em>) जोड़ते ही वह सभी शिक्षकों की प्रोफ़ाइल और प्रिंट बिल्डर में अपने आप जुड़ जाएगा।
+      </p>
+      <div style="display:flex; gap:6px; margin-bottom:12px;">
+        <input type="text" id="new-cf-label" class="inline-input" placeholder="नए कॉलम का नाम लिखें..." />
+        <button class="btn btn-primary btn-sm" onclick="addCustomField()">➕ जोड़ें</button>
+      </div>
+      <div id="cf-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== PUBLIC USER ARREAR DETAIL MODAL ==================== -->
+  <div class="modal-backdrop" id="pub-detail-modal" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h3 id="pub-detail-title">🌐 बाहरी शिक्षक एरियर विवरण</h3>
+        <button class="btn btn-light btn-sm" onclick="document.getElementById('pub-detail-modal').classList.remove('open')">✕ बंद करें</button>
+      </div>
+      <div id="pub-detail-body" style="font-size:0.83rem;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== FIRESTORE DUAL-PIN RULES MODAL ==================== -->
+  <div class="modal-backdrop" id="rules-modal">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h3>📋 Firebase Firestore Rules (2-PIN सुरक्षा)</h3>
+        <button class="btn btn-light btn-sm" onclick="document.getElementById('rules-modal').classList.remove('open')">✕</button>
+      </div>
+      <p style="font-size:0.8rem; color:var(--muted); margin:0 0 8px;">
+        नीचे दिए गए Rules को Firebase Console → Cloud Firestore → Rules में पेस्ट करें (<strong>YOUR_ADMIN_PIN</strong> और <strong>YOUR_STAFF_PIN</strong> की जगह अपने दोनों PIN लिखकर Publish करें):
+      </p>
+      <pre id="rules-code" style="background:#0f172a; color:#e2e8f0; padding:12px; border-radius:10px; font-size:0.76rem; overflow-x:auto; line-height:1.45;">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isMasterAuth() {
+      return request.auth != null &amp;&amp; request.auth.token.email.lower() == 'YOUR_MASTER_EMAIL';
+    }
+    function isCoAdminAuth() {
+      return request.auth != null &amp;&amp; request.auth.token.email.lower() == 'YOUR_COADMIN_EMAIL';
+    }
+
+    // 1A. Immutable Activity Logs (Co-Admin can ONLY create; Master can read/delete)
+    match /mbhs_absentee/{pin}/activity_logs/{logId} {
+      allow create: if pin == 'YOUR_ADMIN_PIN';
+      allow read, delete: if pin == 'YOUR_ADMIN_PIN' &amp;&amp; isMasterAuth();
+      allow update: if false;
+    }
+
+    // 1B. Admin &amp; Co-Admin Main School Vault (excluding activity_logs)
+    match /mbhs_absentee/{pin}/{col}/{docId} {
+      allow read, write: if pin == 'YOUR_ADMIN_PIN' &amp;&amp; col != 'activity_logs';
+    }
+
+    // 2. Staff View Mirror (Read-Only for Staff; Admin writes via atomic batch)
+    match /mbhs_staff/{staffPin}/mirror/data {
+      allow read: if staffPin == 'YOUR_STAFF_PIN';
+      allow create: if staffPin == 'YOUR_STAFF_PIN'
+        &amp;&amp; existsAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce)
+        &amp;&amp; getAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce).data.nonce == request.resource.data.syncNonce;
+      allow update: if staffPin == 'YOUR_STAFF_PIN'
+        &amp;&amp; (!('syncNonce' in resource.data) || request.resource.data.syncNonce != resource.data.syncNonce)
+        &amp;&amp; getAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce).data.nonce == request.resource.data.syncNonce;
+    }
+
+    // 3. Staff Optional Monthly Draft
+    match /mbhs_staff/{staffPin}/draft/monthly {
+      allow read, write: if staffPin == 'YOUR_STAFF_PIN';
+    }
+
+    // 4. School Teachers Self-Service Portal (Isolated per teacher; list ONLY for Master/Co-Admin)
+    match /mbhs_school_self/{teacherId} {
+      allow get, update: if true;
+      allow list: if isMasterAuth() || isCoAdminAuth();
+      allow create, delete: if isMasterAuth();
+    }
+    match /mbhs_school_self_idx/{lookupKey} {
+      allow get, update: if true;
+      allow list: if isMasterAuth() || isCoAdminAuth();
+      allow create, delete: if isMasterAuth();
+    }
+
+    // 5. External Bihar Public Arrear Portal (Individual get/create/update; list ONLY for Master/Co-Admin)
+    match /public_arrear_users/{userKey} {
+      allow get, create, update: if true;
+      allow list: if isMasterAuth() || isCoAdminAuth();
+      allow delete: if isMasterAuth();
+    }
+  }
+}</pre>
+      <div class="modal-footer">
+        <button class="btn btn-primary btn-sm" onclick="copyRulesCode()">📋 कोड कॉपी करें</button>
+        <button class="btn btn-light btn-sm" onclick="document.getElementById('rules-modal').classList.remove('open')">बंद करें</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const VIEW_KEY = 'mbhs_admin_view_v4';
+    let filterMode = 'ACTIVE';
+    let viewMode = localStorage.getItem(VIEW_KEY) || (window.innerWidth < 768 ? 'card' : 'table');
+    let modalPhotoUrl = '';
+    let modalDocs = [];
+    let editingAltMobile = '';
+
+    function onReady() {
+      applyRoleVisibility();
+      syncSettingsToUI();
+      syncStaffConfigToUI();
+      syncCoAdminConfigToUI();
+      setViewMode(viewMode, false);
+      renderAll();
+      checkHashAutoOpen();
+    }
+
+    function renderAll() {
+      applyRoleVisibility();
+      syncSettingsToUI();
+      syncStaffConfigToUI();
+      syncCoAdminConfigToUI();
+      renderDraftBanner();
+      renderDirectory();
+      renderTeacherSelfPanel();
+      renderActivityLogs();
+      renderPublicMonitor();
+      renderArchives();
+      syncAdminHubBadges();
+    }
+
+
+    function openAdminSection(secKey) {
+      if (secKey === 'rules') { openRulesModal(); return; }
+      const map = {
+        coadmin:  { card: 'coadmin-control-card', panel: 'coadmin-panel' },
+        logs:     { card: 'activity-log-card',    panel: 'activity-log-panel' },
+        self:     { card: 'teacher-self-card',    panel: 'teacher-self-panel' },
+        public:   { card: 'public-monitor-card',  panel: 'public-monitor-panel' },
+        staff:    { card: 'staff-access-card',    panel: 'staff-perm-panel' },
+        settings: { card: 'school-settings-card', panel: null },
+        archives: { card: 'archives-card',        panel: null }
+      };
+      const cfg = map[secKey];
+      if (!cfg) return;
+      if (cfg.panel) {
+        const p = document.getElementById(cfg.panel);
+        if (p) p.classList.remove('hidden');
+      }
+      const card = document.getElementById(cfg.card);
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        card.classList.add('card-highlight-pulse');
+        setTimeout(() => card.classList.remove('card-highlight-pulse'), 1800);
+      }
+    }
+
+    function syncAdminHubBadges() {
+      const isMaster = MBHS.isMasterAdmin();
+      const titleEl = document.getElementById('hub-role-title');
+      if (titleEl) titleEl.textContent = isMaster ? '👑 Master Admin कंट्रोल सेंटर — सभी पावर एक जगह' : '🤝 Co-Admin कंट्रोल सेंटर (अनुमति प्राप्त विकल्प)';
+      const bSelf = document.getElementById('hb-btn-self');
+      if (bSelf) bSelf.classList.toggle('hidden', !(isMaster || MBHS.can('teacherApprovalsView')));
+      const bPub = document.getElementById('hb-btn-public');
+      if (bPub) bPub.classList.toggle('hidden', !(isMaster || MBHS.can('publicMonitorView')));
+
+      const authLinked = !!(MBHS.auth && MBHS.auth.currentUser);
+      const hbAuth = document.getElementById('hb-auth');
+      if (hbAuth) {
+        hbAuth.textContent = authLinked ? 'Auth ✅' : 'लिंक करें';
+        hbAuth.className = 'hb-cnt ' + (authLinked ? 'green' : 'warn');
+      }
+      const hbLogs = document.getElementById('hb-logs');
+      if (hbLogs) hbLogs.textContent = (MBHS.state.activityLogs || []).length;
+      const hbPub = document.getElementById('hb-pub');
+      if (hbPub) hbPub.textContent = (MBHS.state.publicUsers || []).length;
+      const hbArch = document.getElementById('hb-arch');
+      if (hbArch) hbArch.textContent = (MBHS.state.archives || []).length;
+
+      const pendCnt = (MBHS.state.teacherSelfDocs || []).filter(sd => {
+        const a = sd.autoFillPatch && Object.keys(sd.autoFillPatch.fields || {}).length > 0;
+        const p = sd.pendingApproval && Object.keys(sd.pendingApproval.fields || {}).length > 0;
+        const d = sd.autoFillPatch && Array.isArray(sd.autoFillPatch.newDocs) && sd.autoFillPatch.newDocs.length > 0;
+        return a || p || d || (sd.arrearUpdatedByTeacher && sd.arrearData);
+      }).length;
+      const hbSelf = document.getElementById('hb-self');
+      if (hbSelf) {
+        hbSelf.textContent = pendCnt;
+        hbSelf.className = 'hb-cnt ' + (pendCnt ? 'red' : 'green');
+      }
+    }
+
+    function checkHashAutoOpen() {
+      const h = (location.hash || '').replace(/^#/, '').trim();
+      if (h) setTimeout(() => openAdminSection(h), 180);
+    }
+    window.addEventListener('hashchange', checkHashAutoOpen);
+
+    function toggleSectionBox(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function applyRoleVisibility() {
+      const isMaster = MBHS.isMasterAdmin();
+      document.querySelectorAll('.master-only-card, .master-only-btn').forEach(el => el.classList.toggle('hidden', !isMaster));
+      const tsCard = document.getElementById('teacher-self-card');
+      if (tsCard) tsCard.classList.toggle('hidden', !(isMaster || MBHS.can('teacherApprovalsView')));
+      const pubCard = document.getElementById('public-monitor-card');
+      if (pubCard) pubCard.classList.toggle('hidden', !(isMaster || MBHS.can('publicMonitorView')));
+      const maBadge = document.getElementById('master-auth-status-badge');
+      const maBox = document.getElementById('master-auth-link-box');
+      if (maBadge) {
+        const linked = MBHS.auth && MBHS.auth.currentUser;
+        maBadge.textContent = linked ? `👑 Auth: ${MBHS.auth.currentUser.email}` : '🔑 केवल PIN मोड (ईमेल लिंक करें)';
+        if (maBox) maBox.classList.toggle('hidden', !!linked);
+      }
+    }
+
+    const CAP_KEYS = ['absentyView','absentyEdit','directoryView','directoryEdit','directoryDelete','arrearView','arrearEdit','printBuilderView','teacherApprovalsView','teacherApprovalsApprove','publicMonitorView'];
+    function syncCoAdminConfigToUI() {
+      const cc = MBHS.state.settings.coAdminConfig || MBHS.DEFAULT_COADMIN_CONFIG;
+      const mEl = document.getElementById('ca-master-email'); if (mEl) mEl.value = cc.masterEmail || '';
+      const nEl = document.getElementById('ca-name'); if (nEl) nEl.value = cc.coAdminName || 'Co-Admin';
+      const eEl = document.getElementById('ca-email'); if (eEl) eEl.value = cc.coAdminEmail || '';
+      const enEl = document.getElementById('ca-enabled'); if (enEl) enEl.checked = !!cc.enabled;
+      CAP_KEYS.forEach(k => { const el = document.getElementById('cap-' + k); if (el) el.checked = !!(cc.permissions && cc.permissions[k]); });
+    }
+    function updateCoAdminConfigFromUI() {
+      if (!MBHS.isMasterAdmin()) return;
+      const cc = MBHS.state.settings.coAdminConfig || (MBHS.state.settings.coAdminConfig = JSON.parse(JSON.stringify(MBHS.DEFAULT_COADMIN_CONFIG)));
+      cc.masterEmail = (document.getElementById('ca-master-email')?.value || '').trim();
+      cc.coAdminName = (document.getElementById('ca-name')?.value || '').trim() || 'Co-Admin';
+      cc.coAdminEmail = (document.getElementById('ca-email')?.value || '').trim();
+      cc.enabled = !!document.getElementById('ca-enabled')?.checked;
+      CAP_KEYS.forEach(k => { const el = document.getElementById('cap-' + k); if (el) cc.permissions[k] = el.checked; });
+      MBHS.saveAdminState(true);
+      MBHS.showToast('💾 Co-Admin सेटिंग्स सेव हो गईं');
+    }
+    async function doLinkMasterEmail() {
+      const em = (document.getElementById('ma-link-email')?.value || '').trim();
+      const pw = document.getElementById('ma-link-pass')?.value || '';
+      if (!em || !pw) { MBHS.showToast('ईमेल और पासवर्ड दोनों भरें'); return; }
+      const btn = document.getElementById('btn-ma-link');
+      btn.disabled = true; btn.textContent = '⏳...';
+      try {
+        const linkedEm = await MBHS.linkMasterEmail(em, pw);
+        applyRoleVisibility();
+        MBHS.showToast(`✅ Master Auth लिंक हो गया: ${linkedEm}`);
+      } catch (err) {
+        alert('ईमेल लिंक विफल: ' + (err.message || err));
+      } finally { btn.disabled = false; btn.textContent = '🔓 ईमेल लिंक करें'; }
+    }
+
+    /* ===== SCHOOL TEACHERS SELF-PORTAL & MODE B APPROVALS ===== */
+    function renderTeacherSelfPanel() {
+      const selfDocs = MBHS.state.teacherSelfDocs || [];
+      const selfMap = new Map(selfDocs.map(d => [d.id, d]));
+      const activeT = MBHS.getMasterTeachers().filter(t => t.pdfTarget !== 'TRANSFERRED');
+
+      // 1. Mode B Updates Queue (autoFillPatch + pendingApproval + teacher-saved arrear)
+      const updates = [];
+      selfDocs.forEach(sd => {
+        const hasAuto = sd.autoFillPatch && Object.keys(sd.autoFillPatch.fields || {}).length > 0;
+        const hasPend = sd.pendingApproval && Object.keys(sd.pendingApproval.fields || {}).length > 0;
+        const hasNewDocs = sd.autoFillPatch && Array.isArray(sd.autoFillPatch.newDocs) && sd.autoFillPatch.newDocs.length > 0;
+        const hasArr = sd.arrearUpdatedByTeacher && sd.arrearData;
+        if (hasAuto || hasPend || hasNewDocs || hasArr) updates.push({ sd, hasAuto, hasPend, hasNewDocs, hasArr });
+      });
+      const badge = document.getElementById('self-pending-badge');
+      if (badge) badge.textContent = `${updates.length} अपडेट`;
+
+      const qBox = document.getElementById('self-updates-queue');
+      if (qBox) {
+        if (!updates.length) {
+          qBox.innerHTML = `<div style="font-size:0.78rem; color:var(--muted); background:#f8fafc; padding:8px 10px; border-radius:8px;">अभी किसी शिक्षक का पेंडिंग या नया सेल्फ-अपडेट नहीं है।</div>`;
+        } else {
+          const canApp = MBHS.isMasterAdmin() || MBHS.can('teacherApprovalsApprove');
+          qBox.innerHTML = `<div style="font-size:0.8rem; font-weight:800; color:#92400e; margin-bottom:6px;">📩 शिक्षकों द्वारा भेजे गए अपडेट्स (Mode B: खाली फ़ील्ड ऑटो-फ़िल + भरे फ़ील्ड Approval):</div>` +
+            updates.map(({ sd, hasAuto, hasPend, hasNewDocs, hasArr }) => {
+              const tName = sd.profile?.name || sd.id;
+              const autoLines = hasAuto ? Object.entries(sd.autoFillPatch.fields).map(([k, v]) => `<span class="badge badge-green">नया ${MBHS.esc(k)}: ${MBHS.esc(v)}</span>`).join(' ') : '';
+              const docLines = hasNewDocs ? sd.autoFillPatch.newDocs.map(d => `<span class="badge badge-blue">📎 PDF: ${MBHS.esc(d.name)}</span>`).join(' ') : '';
+              const pendLines = hasPend ? Object.entries(sd.pendingApproval.fields).map(([k, v]) => `<span class="badge badge-warn">बदलाव ${MBHS.esc(k)}: ${MBHS.esc(v.oldVal || '—')} → ${MBHS.esc(v.newVal)}</span>`).join(' ') : '';
+              const arrLine = hasArr ? `<span class="badge badge-purple">💰 नया एरियर (Net ₹${sd.arrearData.summary?.netArrear ?? 0})</span>` : '';
+              return `
+                <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:9px; padding:9px 11px; margin-bottom:7px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:5px;">
+                    <strong>👨‍🏫 ${MBHS.esc(tName)}</strong>
+                    ${canApp ? `<div style="display:flex; gap:5px;">
+                      <button class="btn btn-exc btn-xs" onclick="approveTeacherSelfUpdate('${MBHS.esc(sd.id)}')">✅ मास्टर में मर्ज करें</button>
+                      <button class="btn btn-danger btn-xs" onclick="rejectTeacherSelfUpdate('${MBHS.esc(sd.id)}')">✕ अस्वीकार</button>
+                    </div>` : ''}
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:5px;">${autoLines} ${docLines} ${pendLines} ${arrLine}</div>
+                </div>`;
+            }).join('');
+        }
+      }
+
+      // 2. Per-Teacher Self-Login PIN & Access Table
+      const tb = document.getElementById('self-teachers-tbody');
+      if (tb) {
+        tb.innerHTML = activeT.map(t => {
+          const sd = selfMap.get(t.id);
+          const defObj = MBHS.getDefaultTeacherPin(t);
+          const status = !sd ? '<span class="badge badge-warn">सिंक नहीं</span>' : (sd.pinChanged ? '<span class="badge badge-green">कस्टम PIN सेट</span>' : `<span class="badge badge-blue">डिफ़ॉल्ट (${MBHS.esc(defObj.hint)})</span>`);
+          const en = sd ? (sd.enabled !== false) : true;
+          return `
+            <tr>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0; font-weight:700;">${MBHS.esc(t.name)}</td>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(t.mobile || '—')} / ${MBHS.esc(t.teacherId || '—')}</td>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${status}</td>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${en ? '🟢 चालू' : '🔴 बंद'}</td>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0; display:flex; gap:4px; flex-wrap:wrap;">
+                ${MBHS.isMasterAdmin() ? `<button class="btn btn-light btn-xs" onclick="adminResetTeacherPin('${MBHS.esc(t.id)}')">🔄 PIN रीसेट</button><button class="btn btn-light btn-xs" onclick="adminToggleTeacherSelf('${MBHS.esc(t.id)}', ${!en})">${en ? '🚫 बंद' : '✅ चालू'}</button>` : '—'}
+              </td>
+            </tr>`;
+        }).join('');
+      }
+    }
+
+    async function approveTeacherSelfUpdate(tid) {
+      if (!(MBHS.isMasterAdmin() || MBHS.can('teacherApprovalsApprove'))) return;
+      const sd = (MBHS.state.teacherSelfDocs || []).find(x => x.id === tid);
+      const t = MBHS.state.teachers.find(x => x.id === tid);
+      if (!sd || !t) return;
+      MBHS.pushUndo(`शिक्षक अपडेट मर्ज: ${t.name}`);
+      const changedLogs = [];
+      if (sd.autoFillPatch && sd.autoFillPatch.fields) {
+        Object.entries(sd.autoFillPatch.fields).forEach(([k, v]) => {
+          if (v !== undefined && v !== '') {
+            changedLogs.push({ field: k, oldVal: t[k] || '', newVal: v });
+            t[k] = v;
+          }
+        });
+      }
+      if (sd.autoFillPatch && Array.isArray(sd.autoFillPatch.newDocs)) {
+        if (!Array.isArray(t.documents)) t.documents = [];
+        sd.autoFillPatch.newDocs.forEach(d => {
+          if (d && d.url && !t.documents.some(x => x.url === d.url)) t.documents.push(d);
+        });
+      }
+      if (sd.pendingApproval && sd.pendingApproval.fields) {
+        Object.entries(sd.pendingApproval.fields).forEach(([k, obj]) => {
+          if (obj && obj.newVal !== undefined) {
+            changedLogs.push({ field: k, oldVal: t[k] || '', newVal: obj.newVal });
+            t[k] = obj.newVal;
+          }
+        });
+      }
+      MBHS.saveAdminState(true);
+      if (sd.arrearUpdatedByTeacher && sd.arrearData) {
+        await MBHS.adminArrearsCol().doc(tid).set({ ...sd.arrearData, teacherId: tid, teacherName: t.name, savedAt: Date.now() });
+      }
+      await MBHS.teacherSelfCol().doc(tid).set({ autoFillPatch: null, pendingApproval: null, arrearUpdatedByTeacher: false, profile: { ...sd.profile, ...t } }, { merge: true });
+      for (const cl of changedLogs) {
+        MBHS.logActivity({ actorRole: 'teacher', actorName: t.name, module: 'teacher-self', action: `Mode-B मर्ज (${cl.field})`, targetId: t.id, targetName: t.name, field: cl.field, oldVal: cl.oldVal, newVal: cl.newVal, revertable: true });
+      }
+      renderDirectory(); renderTeacherSelfPanel();
+      MBHS.showToast(`✅ ${t.name} का अपडेट मास्टर रिकॉर्ड में मर्ज हो गया!`);
+    }
+
+    async function rejectTeacherSelfUpdate(tid) {
+      if (!(MBHS.isMasterAdmin() || MBHS.can('teacherApprovalsApprove'))) return;
+      if (!confirm('इस शिक्षक के पेंडिंग अपडेट को अस्वीकार करें?')) return;
+      await MBHS.teacherSelfCol().doc(tid).set({ autoFillPatch: null, pendingApproval: null, arrearUpdatedByTeacher: false }, { merge: true });
+      MBHS.showToast('✕ पेंडिंग अपडेट हटा दिया गया');
+    }
+
+    function adminResetTeacherPin(tid) {
+      const t = MBHS.state.teachers.find(x => x.id === tid);
+      if (t && confirm(`${t.name} का सेल्फ-पोर्टल PIN डिफ़ॉल्ट पर रीसेट करें?`)) MBHS.resetTeacherSelfPin(t);
+    }
+    function adminToggleTeacherSelf(tid, flag) {
+      const t = MBHS.state.teachers.find(x => x.id === tid);
+      if (t) MBHS.toggleTeacherSelfAccess(t, flag);
+    }
+
+    /* ===== IMMUTABLE ACTIVITY LOG RENDERER & 1-CLICK REVERT ===== */
+    function renderActivityLogs() {
+      const logs = MBHS.state.activityLogs || [];
+      const cntEl = document.getElementById('act-log-cnt'); if (cntEl) cntEl.textContent = logs.length;
+      const tb = document.getElementById('act-log-tbody'); if (!tb) return;
+      const roleF = document.getElementById('act-filter-role')?.value || 'ALL';
+      const q = (document.getElementById('act-search')?.value || '').trim().toLowerCase();
+      const filtered = logs.filter(l => {
+        if (roleF !== 'ALL' && l.actorRole !== roleF) return false;
+        if (q && !`${l.actorName} ${l.module} ${l.action} ${l.targetName} ${l.field} ${l.newVal}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (!filtered.length) {
+        tb.innerHTML = `<tr><td colspan="5" style="padding:14px; text-align:center; color:var(--muted);">कोई एक्टिविटी लॉग नहीं मिला।</td></tr>`;
+        return;
+      }
+      tb.innerHTML = filtered.map(l => {
+        const dt = l.createdAt ? new Date(l.createdAt).toLocaleString('hi-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+        const roleTag = l.actorRole === 'coadmin' ? '🤝 Co-Admin' : (l.actorRole === 'teacher' ? '👨‍🏫 शिक्षक' : '👑 Master');
+        const detail = [l.targetName, l.field ? `${l.field}: ${l.oldVal || '—'} → ${l.newVal}` : ''].filter(Boolean).join(' • ');
+        const revBtn = (MBHS.isMasterAdmin() && l.revertable && l.targetId && l.field)
+          ? `<button class="btn btn-warn btn-xs" onclick="revertActivityLog('${MBHS.esc(l.id)}')">↩️ Revert</button>` : '—';
+        return `<tr>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0; white-space:nowrap;">${MBHS.esc(dt)}</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;"><strong>${roleTag}</strong><div style="font-size:0.68rem; color:#64748b;">${MBHS.esc(l.actorName || '')}</div></td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(l.action || '')} <span class="badge badge-blue">${MBHS.esc(l.module || '')}</span></td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(detail || '—')}</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${revBtn}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function revertActivityLog(logId) {
+      if (!MBHS.isMasterAdmin()) return;
+      const l = (MBHS.state.activityLogs || []).find(x => x.id === logId);
+      if (!l || !l.targetId || !l.field) return;
+      const t = MBHS.state.teachers.find(x => x.id === l.targetId);
+      if (!t) { MBHS.showToast('यह शिक्षक अब सूची में नहीं है'); return; }
+      if (!confirm(`${t.name} का "${l.field}" वापस "${l.oldVal || 'खाली'}" करें?`)) return;
+      MBHS.pushUndo(`Revert ${t.name} (${l.field})`);
+      const curVal = t[l.field] || '';
+      t[l.field] = l.oldVal || '';
+      MBHS.saveAdminState(true);
+      MBHS.logActivity({ module: 'index', action: `लॉग से Revert (${l.field})`, targetId: t.id, targetName: t.name, field: l.field, oldVal: curVal, newVal: t[l.field], revertable: false });
+      renderDirectory();
+      MBHS.showToast(`↩️ ${t.name} का ${l.field} वापस पुराना मान सेट हो गया`);
+    }
+
+    function exportActivityLogsCSV() {
+      const logs = MBHS.state.activityLogs || [];
+      const hdr = ['Time', 'Role', 'Actor', 'Email', 'Module', 'Action', 'Teacher', 'Field', 'Old_Value', 'New_Value'];
+      const rows = logs.map(l => [l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN') : '', l.actorRole, l.actorName, l.actorEmail, l.module, l.action, l.targetName, l.field, l.oldVal, l.newVal]);
+      const lines = [hdr, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      MBHS.downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), 'MBHS_Activity_Logs.csv');
+      MBHS.showToast('📥 Activity Log CSV डाउनलोड हो गया');
+    }
+
+    /* ===== EXTERNAL BIHAR PUBLIC ARREAR MONITOR ===== */
+    function renderPublicMonitor() {
+      const users = MBHS.state.publicUsers || [];
+      const cntEl = document.getElementById('pub-users-cnt'); if (cntEl) cntEl.textContent = `${users.length} शिक्षक`;
+      const tb = document.getElementById('pub-users-tbody'); if (!tb) return;
+      const q = (document.getElementById('pub-search')?.value || '').trim().toLowerCase();
+      const list = users.filter(u => {
+        if (!q) return true;
+        const p = u.profile || {}, sc = u.school || {};
+        return `${p.name || ''} ${p.employeeId || ''} ${p.mobile || ''} ${sc.schoolName || ''} ${sc.blockName || ''} ${sc.districtName || ''}`.toLowerCase().includes(q);
+      });
+      if (!list.length) {
+        const hint = !(MBHS.auth && MBHS.auth.currentUser) ? 'बाहरी शिक्षकों की सूची देखने के लिए ऊपर Master Auth ईमेल से साइन-इन करें।' : 'अभी कोई बाहरी शिक्षक रिकॉर्ड नहीं है।';
+        tb.innerHTML = `<tr><td colspan="6" style="padding:14px; text-align:center; color:var(--muted);">${hint}</td></tr>`;
+        return;
+      }
+      tb.innerHTML = list.map(u => {
+        const p = u.profile || {}, sc = u.school || {}, sm = u.summary || {};
+        const dt = u.updatedAt ? new Date(u.updatedAt).toLocaleString('hi-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+        return `<tr>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;"><strong>${MBHS.esc(p.name || '—')}</strong><div style="font-size:0.7rem; color:#64748b;">Emp: ${MBHS.esc(p.employeeId || '—')} • Mob: ${MBHS.esc(p.mobile || '—')}</div></td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(sc.schoolName || '—')}<div style="font-size:0.7rem; color:#64748b;">${MBHS.esc(sc.blockName || '')}, ${MBHS.esc(sc.districtName || '')}</div></td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(u.period || '—')} (${(u.rows || []).length} माह)</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0; font-weight:800; color:#047857;">₹${sm.netArrear ?? 0}</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0; white-space:nowrap;">${MBHS.esc(dt)}</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0; display:flex; gap:4px;">
+            <button class="btn btn-primary btn-xs" onclick="openPublicUserDetail('${MBHS.esc(u.id)}')">👁️ देखें</button>
+            ${MBHS.isMasterAdmin() ? `<button class="btn btn-danger btn-xs" onclick="deletePublicUser('${MBHS.esc(u.id)}')">🗑️</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openPublicUserDetail(uid) {
+      const u = (MBHS.state.publicUsers || []).find(x => x.id === uid);
+      if (!u) return;
+      const p = u.profile || {}, sc = u.school || {}, sm = u.summary || {};
+      document.getElementById('pub-detail-title').textContent = `🌐 ${p.name || 'शिक्षक'} — एरियर विवरण`;
+      document.getElementById('pub-detail-body').innerHTML = `
+        <div class="form-grid" style="background:#f8fafc; padding:10px; border-radius:9px; margin-bottom:10px;">
+          <div><strong>नाम:</strong> ${MBHS.esc(p.name || '—')}</div>
+          <div><strong>Employee ID:</strong> ${MBHS.esc(p.employeeId || '—')}</div>
+          <div><strong>PRAN:</strong> ${MBHS.esc(p.pran || '—')}</div>
+          <div><strong>मोबाइल:</strong> ${MBHS.esc(p.mobile || '—')}</div>
+          <div><strong>विद्यालय:</strong> ${MBHS.esc(sc.schoolName || '—')}</div>
+          <div><strong>प्रखंड / जिला:</strong> ${MBHS.esc(sc.blockName || '—')} / ${MBHS.esc(sc.districtName || '—')}</div>
+          <div><strong>Basic / DA / HRA Arrear:</strong> ₹${sm.basicArrear ?? 0} / ₹${sm.daArrear ?? 0} / ₹${sm.hraArrear ?? 0}</div>
+          <div><strong>Net Arrear:</strong> <strong style="color:#047857;">₹${sm.netArrear ?? 0}</strong></div>
+        </div>
+        <div style="overflow-x:auto; max-height:260px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.75rem; text-align:center;">
+            <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1; padding:4px;">माह</th><th style="border:1px solid #cbd5e1; padding:4px;">Rec Basic</th><th style="border:1px solid #cbd5e1; padding:4px;">Rec DA</th><th style="border:1px solid #cbd5e1; padding:4px;">Rec HRA</th><th style="border:1px solid #cbd5e1; padding:4px;">Pay Basic</th><th style="border:1px solid #cbd5e1; padding:4px;">Pay DA%</th><th style="border:1px solid #cbd5e1; padding:4px;">Pay HRA%</th></tr></thead>
+            <tbody>${(u.rows || []).map(r => `<tr><td style="border:1px solid #e2e8f0; padding:3px;">${MBHS.esc(r.label)}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.rBasic}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.rDa}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.rHra}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.pBasic}</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.pDaPct}%</td><td style="border:1px solid #e2e8f0; padding:3px;">${r.pHraPct}%</td></tr>`).join('')}</tbody>
+          </table>
+        </div>`;
+      document.getElementById('pub-detail-modal').classList.add('open');
+    }
+
+    async function deletePublicUser(uid) {
+      if (!MBHS.isMasterAdmin() || !confirm('इस बाहरी शिक्षक का क्लाउड रिकॉर्ड हमेशा के लिए डिलीट करें?')) return;
+      await MBHS.publicArrearCol().doc(uid).delete();
+      MBHS.showToast('🗑️ बाहरी रिकॉर्ड डिलीट हो गया');
+    }
+
+    /* ===== STAFF DRAFT BANNER ===== */
+    function renderDraftBanner() {
+      const b = document.getElementById('staff-draft-banner');
+      const d = MBHS.state.staffDraft;
+      if (d) {
+        const dt = d.savedAt ? new Date(d.savedAt).toLocaleString('hi-IN', { dateStyle: 'short', timeStyle: 'short' }) : '';
+        b.classList.remove('hidden');
+        b.innerHTML = `
+          <span>📩 स्टाफ ने मासिक अनुपस्थिति ड्राफ्ट सेव किया है (${MBHS.esc(d.month || '')} 20${MBHS.esc(d.year || '')}, पत्रांक: ${MBHS.esc(d.letterBpsc || '--')} • ${dt})</span>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-primary btn-sm" onclick="MBHS.applyStaffDraftToAdmin()">✅ ड्राफ्ट लागू करें</button>
+            <button class="btn btn-danger btn-sm" onclick="MBHS.dismissStaffDraft()">🗑️ हटाएँ</button>
+          </div>`;
+      } else {
+        b.classList.add('hidden');
+      }
+    }
+
+    /* ===== ADMIN STAFF PERMISSION CONTROLLER ===== */
+    function toggleStaffPanel() {
+      document.getElementById('staff-perm-panel').classList.toggle('hidden');
+    }
+
+    const PERM_KEYS = ['viewAbsenty', 'allowStaffEditAbsenty', 'allowStaffDraftSave', 'viewDirectory', 'viewPrintBuilder', 'viewArrear', 'viewArchive'];
+    const VF_KEYS = ['teacherClass', 'subType', 'teacherId', 'employeeId', 'pran', 'dojService', 'dojExclusive', 'dojCurrent', 'mobile', 'basicPay', 'hraPct', 'hra', 'designation', 'subject', 'bankDetails', 'pan', 'personalInfo', 'photo', 'documents', 'customFields'];
+
+    function syncStaffConfigToUI() {
+      const sc = MBHS.state.settings.staffConfig || MBHS.DEFAULT_STAFF_CONFIG;
+      document.getElementById('sc-staff-pin').value = sc.staffPin || '';
+      PERM_KEYS.forEach(k => {
+        const el = document.getElementById('sp-' + k);
+        if (el) el.checked = !!(sc.permissions && sc.permissions[k]);
+      });
+      VF_KEYS.forEach(k => {
+        const el = document.getElementById('vf-' + k);
+        if (el) el.checked = !!(sc.visibleFields && sc.visibleFields[k]);
+      });
+    }
+
+    function updateStaffConfigFromUI() {
+      const sc = MBHS.state.settings.staffConfig;
+      sc.staffPin = document.getElementById('sc-staff-pin').value.trim();
+      PERM_KEYS.forEach(k => {
+        const el = document.getElementById('sp-' + k);
+        if (el) sc.permissions[k] = el.checked;
+      });
+      VF_KEYS.forEach(k => {
+        const el = document.getElementById('vf-' + k);
+        if (el) sc.visibleFields[k] = el.checked;
+      });
+      MBHS.saveAdminState();
+    }
+
+    async function saveAndSyncStaffMirror() {
+      updateStaffConfigFromUI();
+      MBHS.saveAdminState(true);
+      await MBHS.publishStaffMirror(true);
+    }
+
+    function openRulesModal() { document.getElementById('rules-modal').classList.add('open'); }
+    function copyRulesCode() {
+      navigator.clipboard.writeText(document.getElementById('rules-code').textContent)
+        .then(() => MBHS.showToast('📋 Firestore Rules कॉपी हो गए!'))
+        .catch(() => MBHS.showToast('कृपया टेक्स्ट चुनकर कॉपी करें'));
+    }
+
+    /* ===== MASTER LOCK ===== */
+    function updateMasterLockUI() {
+      const ml = MBHS.state.settings.masterLock || 'OFF';
+      document.getElementById('cfg-master-lock').value = ml;
+      document.getElementById('master-lock-bar').className = 'lock-bar mode-' + ml;
+      document.getElementById('master-lock-label').textContent =
+        ml === 'OFF' ? '🔓 एडिट मोड चालू है (किसी भी शिक्षक को दाएँ बटन से लॉक कर सकते हैं)' :
+        ml === 'ABSENTY_ONLY' ? '🔐 मास्टर लॉक सक्रिय — केवल Absenty व Remarks एडिट होगा' :
+        '🔒 पूर्ण लॉक सक्रिय — गलती से टच होने पर भी कोई डेटा नहीं बदलेगा';
+    }
+
+    function setMasterLock(mode) {
+      MBHS.state.settings.masterLock = mode;
+      updateMasterLockUI();
+      MBHS.saveAdminState(true);
+      renderDirectory();
+      MBHS.showToast('लॉक मोड अपडेट हो गया');
+    }
+
+    function toggleTeacherLock(id) {
+      const t = MBHS.state.teachers.find(x => x.id === id);
+      if (!t) return;
+      t.locked = !t.locked;
+      MBHS.saveAdminState(true);
+      renderDirectory();
+      MBHS.showToast(t.locked ? `🔒 ${t.name} लॉक हो गया` : `🔓 ${t.name} अनलॉक हो गया`);
+    }
+
+    function bulkLockTeachers(flag) {
+      MBHS.state.teachers.forEach(t => { t.locked = !!flag; });
+      MBHS.saveAdminState(true);
+      renderDirectory();
+      MBHS.showToast(flag ? '🔒 सभी शिक्षक लॉक हो गए' : '🔓 सभी शिक्षक अनलॉक हो गए');
+    }
+
+    /* ===== SETTINGS UI ===== */
+    function syncSettingsToUI() {
+      const s = MBHS.state.settings;
+      document.getElementById('cfg-school').value = s.schoolName || '';
+      document.getElementById('cfg-sankul').value = s.sankulName || '';
+      if (document.getElementById('cfg-block')) document.getElementById('cfg-block').value = s.blockName || 'कोईलवर';
+      if (document.getElementById('cfg-district')) document.getElementById('cfg-district').value = s.districtName || 'भोजपुर';
+      document.getElementById('cfg-hm-name').value = s.hmName || '';
+      document.getElementById('cfg-hm-mobile').value = s.hmMobile || '';
+      document.getElementById('cfg-year').value = s.year || '';
+      document.getElementById('cfg-sync-letter').checked = !!s.syncLetter;
+      document.getElementById('cfg-letter-bpsc').value = s.letterBpsc || '';
+      document.getElementById('cfg-date-bpsc').value = MBHS.toISODate(s.dateBpsc);
+      document.getElementById('cfg-letter-exc').value = s.syncLetter ? (s.letterBpsc || '') : (s.letterExc || '');
+      document.getElementById('cfg-date-exc').value = MBHS.toISODate(s.syncLetter ? s.dateBpsc : s.dateExc);
+
+      const mSel = document.getElementById('cfg-month-select');
+      const mCust = document.getElementById('cfg-month-custom');
+      const opts = Array.from(mSel.options).map(o => o.value);
+      mSel.value = opts.includes(s.month) ? s.month : '__CUSTOM__';
+      mCust.value = s.month || '';
+
+      document.getElementById('wrap-letter-exc').style.opacity = s.syncLetter ? '0.55' : '1';
+      document.getElementById('wrap-date-exc').style.opacity = s.syncLetter ? '0.55' : '1';
+      document.getElementById('cfg-letter-exc').disabled = !!s.syncLetter;
+      document.getElementById('cfg-date-exc').disabled = !!s.syncLetter;
+      updateMasterLockUI();
+    }
+
+    function onMonthPresetChange() {
+      const v = document.getElementById('cfg-month-select').value;
+      if (v !== '__CUSTOM__') document.getElementById('cfg-month-custom').value = v;
+      updateSettingsFromUI();
+    }
+
+    function updateSettingsFromUI() {
+      const s = MBHS.state.settings;
+      s.schoolName = document.getElementById('cfg-school').value;
+      s.sankulName = document.getElementById('cfg-sankul').value;
+      if (document.getElementById('cfg-block')) s.blockName = document.getElementById('cfg-block').value;
+      if (document.getElementById('cfg-district')) s.districtName = document.getElementById('cfg-district').value;
+      s.hmName = document.getElementById('cfg-hm-name').value;
+      s.hmMobile = document.getElementById('cfg-hm-mobile').value;
+      s.month = document.getElementById('cfg-month-custom').value;
+      s.year = document.getElementById('cfg-year').value;
+      s.syncLetter = document.getElementById('cfg-sync-letter').checked;
+      s.letterBpsc = document.getElementById('cfg-letter-bpsc').value;
+      s.dateBpsc = MBHS.fromISODate(document.getElementById('cfg-date-bpsc').value);
+      if (s.syncLetter) {
+        s.letterExc = s.letterBpsc; s.dateExc = s.dateBpsc;
+        document.getElementById('cfg-letter-exc').value = s.letterExc;
+        document.getElementById('cfg-date-exc').value = MBHS.toISODate(s.dateExc);
+      } else {
+        s.letterExc = document.getElementById('cfg-letter-exc').value;
+        s.dateExc = MBHS.fromISODate(document.getElementById('cfg-date-exc').value);
+      }
+      document.getElementById('wrap-letter-exc').style.opacity = s.syncLetter ? '0.55' : '1';
+      document.getElementById('wrap-date-exc').style.opacity = s.syncLetter ? '0.55' : '1';
+      document.getElementById('cfg-letter-exc').disabled = !!s.syncLetter;
+      document.getElementById('cfg-date-exc').disabled = !!s.syncLetter;
+      MBHS.saveAdminState();
+    }
+
+    /* ===== DIRECTORY (ALWAYS A->Z ALPHABETICAL) ===== */
+    function setViewMode(mode, persist = true) {
+      viewMode = mode;
+      if (persist) localStorage.setItem(VIEW_KEY, mode);
+      document.getElementById('btn-view-card').classList.toggle('active', mode === 'card');
+      document.getElementById('btn-view-table').classList.toggle('active', mode === 'table');
+      document.getElementById('dir-cards-container').classList.toggle('hidden', mode !== 'card');
+      document.getElementById('dir-table-container').classList.toggle('hidden', mode !== 'table');
+      renderDirectory();
+    }
+
+    function setFilter(f) {
+      filterMode = f;
+      document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.filter === f));
+      document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('active-filter'));
+      const kEl = document.getElementById('kpi-' + f);
+      if (kEl) kEl.classList.add('active-filter');
+      renderDirectory();
+    }
+
+    function updateCounts() {
+      const all = MBHS.state.teachers;
+      const bpsc = all.filter(t => t.pdfTarget === 'BPSC').length;
+      const exc = all.filter(t => t.pdfTarget === 'EXC').length;
+      const tr = all.filter(t => t.pdfTarget === 'TRANSFERRED').length;
+      const inc = all.filter(t => MBHS.isIncomplete(t)).length;
+      const active = bpsc + exc;
+
+      document.getElementById('kpi-val-active').textContent = active;
+      document.getElementById('kpi-val-bpsc').textContent = bpsc;
+      document.getElementById('kpi-val-exc').textContent = exc;
+      document.getElementById('kpi-val-inc').textContent = inc;
+      document.getElementById('kpi-val-tr').textContent = tr;
+
+      document.querySelector('[data-filter="ACTIVE"]').textContent = `सक्रिय (${active})`;
+      document.querySelector('[data-filter="BPSC"]').textContent = `BPSC (${bpsc})`;
+      document.querySelector('[data-filter="EXC"]').textContent = `विशिष्ट (${exc})`;
+      document.querySelector('[data-filter="INCOMPLETE"]').textContent = `अधूरा (${inc})`;
+      document.querySelector('[data-filter="TRANSFERRED"]').textContent = `ट्रांसफर (${tr})`;
+      document.querySelector('[data-filter="ALL"]').textContent = `सभी (${all.length})`;
+    }
+
+    function getSubtypeOptions(target, val) {
+      const opts = target === 'EXC' ? ['', '1', '2', '3', '4'] : ['', 'TRE-1', 'TRE-2', 'TRE-3'];
+      return opts.map(v => `<option value="${MBHS.esc(v)}" ${v === val ? 'selected' : ''}>${v === '' ? '--' : (target === 'EXC' ? 'EXC-' + v : v)}</option>`).join('');
+    }
+
+    function getHraPctOptions(curVal) {
+      const base = ['10%', '5%', '7.5%', '8%', '4%', '0%'];
+      const cur = curVal || '10%';
+      const opts = base.includes(cur) ? base : [cur, ...base];
+      return opts.map(v => `<option value="${MBHS.esc(v)}" ${v === cur ? 'selected' : ''}>${MBHS.esc(v)}</option>`).join('') + `<option value="__CUSTOM__">कस्टम %</option>`;
+    }
+
+    function renderSmartAlertsHtml(t) {
+      const alerts = MBHS.getSmartAlerts(t);
+      return alerts.map(a => `
+        <div class="smart-alert">
+          <span>${MBHS.esc(a.text)}</span>
+          ${a.dismissible ? `<button type="button" class="btn btn-xs btn-light" style="padding:0 4px;" onclick="dismissTeacherNote('${t.id}')" title="रिमाइंडर हटाएँ">✓ ठीक है</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function dismissTeacherNote(id) {
+      const t = MBHS.state.teachers.find(x => x.id === id);
+      if (!t) return;
+      MBHS.pushUndo('नोट हटाया');
+      t.noteDismissed = true;
+      t.note = '';
+      MBHS.saveAdminState(true);
+      renderDirectory();
+      MBHS.showToast('✓ रिमाइंडर क्लियर हो गया');
+    }
+
+    function copyIndividualDoj(id) {
+      const t = MBHS.state.teachers.find(x => x.id === id);
+      if (!t || MBHS.isFieldLocked(t, 'dojCurrent')) return;
+      if (!t.dojService) { MBHS.showToast('पहले DOJ Service भरें'); return; }
+      MBHS.pushUndo('DOJ कॉपी');
+      t.dojCurrent = t.dojService;
+      MBHS.saveAdminState(true);
+      renderDirectory();
+      MBHS.showToast(`${t.name}: DOJ Current = ${t.dojService}`);
+    }
+
+    function renderDirectory() {
+      updateCounts();
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      // ALWAYS alphabetical A->Z in Master Directory!
+      const list = MBHS.getMasterTeachers().filter(t => {
+        if (filterMode === 'ACTIVE' && t.pdfTarget === 'TRANSFERRED') return false;
+        if (filterMode === 'BPSC' && t.pdfTarget !== 'BPSC') return false;
+        if (filterMode === 'EXC' && t.pdfTarget !== 'EXC') return false;
+        if (filterMode === 'TRANSFERRED' && t.pdfTarget !== 'TRANSFERRED') return false;
+        if (filterMode === 'INCOMPLETE' && !MBHS.isIncomplete(t)) return false;
+        if (q) {
+          const hay = `${t.name} ${t.teacherId || ''} ${t.employeeId || ''} ${t.pran || ''} ${t.mobile || ''} ${t.subject || ''} ${t.designation || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (viewMode === 'card') renderCards(list);
+      else renderTable(list);
+    }
+
+    function renderTable(list) {
+      const tbody = document.getElementById('dir-tbody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="17" style="text-align:center; padding:24px; color:var(--muted);">कोई शिक्षक नहीं मिला।</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map((t, idx) => {
+        const inc = MBHS.isIncomplete(t);
+        const rowCls = t.pdfTarget === 'TRANSFERRED' ? 'row-transferred' : (t.locked ? 'row-locked' : (inc ? 'row-incomplete' : ''));
+        const subInfo = [t.designation, t.subject].filter(Boolean).join(' • ');
+        const effTarget = t.pdfTarget === 'TRANSFERRED' ? (t.origTarget || 'BPSC') : t.pdfTarget;
+        const lk = f => MBHS.isFieldLocked(t, f) ? 'disabled' : '';
+        const docCnt = (t.documents || []).length;
+
+        return `<tr class="${rowCls}">
+          <td class="col-sticky-1" style="text-align:center;"><strong>${idx + 1}</strong></td>
+          <td class="col-sticky-2">
+            <div class="teacher-name-wrap">
+              ${t.photoUrl ? `<img src="${MBHS.esc(t.photoUrl)}" class="avatar-mini" />` : ''}
+              <div>
+                <div class="teacher-name-cell">${t.locked ? '🔒 ' : ''}${MBHS.esc(t.name)}</div>
+                ${subInfo ? `<div class="teacher-sub">${MBHS.esc(subInfo)}</div>` : ''}
+                ${renderSmartAlertsHtml(t)}
+              </div>
+            </div>
+          </td>
+          <td>
+            <select ${lk('teacherClass')} class="inline-select ${!t.teacherClass && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" onchange="patchField('${t.id}','teacherClass',this.value)">
+              <option value="" ${!t.teacherClass ? 'selected' : ''}>--</option>
+              <option value="1-5" ${t.teacherClass === '1-5' ? 'selected' : ''}>1-5</option>
+              <option value="6-8" ${t.teacherClass === '6-8' ? 'selected' : ''}>6-8</option>
+              <option value="1-8" ${t.teacherClass === '1-8' ? 'selected' : ''}>1-8</option>
+              <option value="9-10" ${t.teacherClass === '9-10' ? 'selected' : ''}>9-10</option>
+              <option value="11-12" ${t.teacherClass === '11-12' ? 'selected' : ''}>11-12</option>
+            </select>
+          </td>
+          <td><select ${lk('subType')} class="inline-select" onchange="patchField('${t.id}','subType',this.value)">${getSubtypeOptions(effTarget, t.subType)}</select></td>
+          <td><input ${lk('teacherId')} type="text" inputmode="numeric" class="inline-input ${!t.teacherId && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${MBHS.esc(t.teacherId || '')}" onchange="patchField('${t.id}','teacherId',this.value)" /></td>
+          <td><input ${lk('employeeId')} type="text" class="inline-input" placeholder="HRMS Emp ID" value="${MBHS.esc(t.employeeId || '')}" onchange="patchField('${t.id}','employeeId',this.value)" /></td>
+          <td><input ${lk('pran')} type="text" inputmode="numeric" class="inline-input ${!t.pran && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${MBHS.esc(t.pran || '')}" onchange="patchField('${t.id}','pran',this.value)" /></td>
+          <td><input ${lk('dojService')} type="date" class="inline-date ${!t.dojService && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${MBHS.esc(MBHS.toISODate(t.dojService))}" onchange="patchDateField('${t.id}','dojService',this.value)" /></td>
+          <td><input ${lk('dojExclusive')} type="date" class="inline-date" title="Date of Joining as Exclusive Teacher" value="${MBHS.esc(MBHS.toISODate(t.dojExclusive))}" onchange="patchDateField('${t.id}','dojExclusive',this.value)" /></td>
+          <td>
+            <div class="doj-flex">
+              <input ${lk('dojCurrent')} type="date" class="inline-date" value="${MBHS.esc(MBHS.toISODate(t.dojCurrent))}" onchange="patchDateField('${t.id}','dojCurrent',this.value)" />
+              <button type="button" ${lk('dojCurrent')} class="btn-copy-svc" title="DOJ Service कॉपी करें" onclick="copyIndividualDoj('${t.id}')">= Svc</button>
+            </div>
+          </td>
+          <td><input ${lk('mobile')} type="text" inputmode="numeric" class="inline-input" value="${MBHS.esc(t.mobile || '')}" onchange="patchField('${t.id}','mobile',this.value)" /></td>
+          <td><input ${lk('basicPay')} type="text" inputmode="numeric" class="inline-input ${!t.basicPay && t.pdfTarget !== 'TRANSFERRED' ? 'missing' : ''}" value="${MBHS.esc(t.basicPay || '')}" onchange="patchField('${t.id}','basicPay',this.value)" /></td>
+          <td><select ${lk('hraPct')} class="inline-select" onchange="patchHraPct('${t.id}',this)">${getHraPctOptions(t.hraPct || '10%')}</select></td>
+          <td><input ${lk('absenty')} type="text" class="inline-input" value="${MBHS.esc(t.absenty || '')}" onchange="patchField('${t.id}','absenty',this.value)" /></td>
+          <td>
+            <select ${lk('pdfTarget')} class="route-select route-${t.pdfTarget}" onchange="changePdfRoute('${t.id}',this.value)">
+              <option value="BPSC" ${t.pdfTarget === 'BPSC' ? 'selected' : ''}>🟦 BPSC PDF</option>
+              <option value="EXC" ${t.pdfTarget === 'EXC' ? 'selected' : ''}>🟩 विशिष्ट PDF</option>
+              <option value="TRANSFERRED" ${t.pdfTarget === 'TRANSFERRED' ? 'selected' : ''}>🟥 Transferred</option>
+            </select>
+          </td>
+          <td style="text-align:center;">
+            <button class="lock-btn ${t.locked ? 'is-locked' : ''}" onclick="toggleTeacherLock('${t.id}')">${t.locked ? '🔒 लॉक्ड' : '🔓 खुला'}</button>
+          </td>
+          <td style="text-align:center;">
+            <button class="btn btn-soft btn-sm" onclick="openModal('${t.id}')">✏️ ${docCnt ? `📎${docCnt}` : 'प्रोफ़ाइल'}</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderCards(list) {
+      const box = document.getElementById('dir-cards-container');
+      if (!list.length) {
+        box.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:24px; color:var(--muted); background:#fff; border-radius:10px;">कोई शिक्षक नहीं मिला।</div>`;
+        return;
+      }
+      box.innerHTML = list.map((t, idx) => {
+        const inc = MBHS.isIncomplete(t);
+        const cls = ['t-card', t.pdfTarget === 'TRANSFERRED' ? 'card-transferred' : '', inc ? 'card-incomplete' : '', t.locked ? 'card-locked' : ''].join(' ');
+        const subInfo = [t.designation, t.subject].filter(Boolean).join(' • ');
+        const docCnt = (t.documents || []).length;
+        const lkAbs = MBHS.isFieldLocked(t, 'absenty') ? 'disabled' : '';
+        const lkRoute = MBHS.isFieldLocked(t, 'pdfTarget') ? 'disabled' : '';
+        return `<div class="${cls}">
+          <div class="t-card-top">
+            <div class="teacher-name-wrap">
+              ${t.photoUrl ? `<img src="${MBHS.esc(t.photoUrl)}" class="avatar-mini" />` : ''}
+              <div>
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                  <span class="badge ${t.pdfTarget === 'EXC' ? 'badge-green' : (t.pdfTarget === 'TRANSFERRED' ? 'badge-red' : 'badge-blue')}">#${idx + 1}</span>
+                  <span class="teacher-name-cell">${t.locked ? '🔒 ' : ''}${MBHS.esc(t.name)}</span>
+                </div>
+                ${subInfo ? `<div class="teacher-sub">${MBHS.esc(subInfo)}</div>` : ''}
+                ${renderSmartAlertsHtml(t)}
+              </div>
+            </div>
+            <div style="display:flex; gap:3px; flex-shrink:0;">
+              <button class="lock-btn ${t.locked ? 'is-locked' : ''}" style="width:auto; padding:3px 7px;" onclick="toggleTeacherLock('${t.id}')">${t.locked ? '🔒' : '🔓'}</button>
+              <button class="btn btn-soft btn-sm" onclick="openModal('${t.id}')">✏️${docCnt ? ` 📎${docCnt}` : ''}</button>
+            </div>
+          </div>
+          <div class="t-card-meta">
+            <div class="t-kv ${!t.teacherClass ? 'kv-miss' : ''}"><span class="k">CLASS / TYPE</span><span class="v">${MBHS.esc(t.teacherClass || '--')} • ${MBHS.esc(t.subType || '--')}</span></div>
+            <div class="t-kv ${!t.teacherId ? 'kv-miss' : ''}"><span class="k">ESKS ID</span><span class="v">${MBHS.esc(t.teacherId || '--')}</span></div>
+            <div class="t-kv"><span class="k">EMPLOYEE ID</span><span class="v">${MBHS.esc(t.employeeId || '--')}</span></div>
+            <div class="t-kv ${!t.pran ? 'kv-miss' : ''}"><span class="k">PRAN NO</span><span class="v">${MBHS.esc(t.pran || '--')}</span></div>
+            <div class="t-kv"><span class="k">MOBILE</span><span class="v">${MBHS.esc(t.mobile || '--')}</span></div>
+            <div class="t-kv ${!t.dojService ? 'kv-miss' : ''}"><span class="k">DOJ SERVICE</span><span class="v">${MBHS.esc(t.dojService || '--')}</span></div>
+            <div class="t-kv"><span class="k">DOJ EXCL</span><span class="v">${MBHS.esc(t.dojExclusive || '--')}</span></div>
+            <div class="t-kv"><span class="k">DOJ CURRENT <button type="button" class="btn-copy-svc" style="padding:0 4px; font-size:0.62rem;" onclick="copyIndividualDoj('${t.id}')">=Svc</button></span><span class="v">${MBHS.esc(t.dojCurrent || '--')}</span></div>
+            <div class="t-kv ${!t.basicPay ? 'kv-miss' : ''}"><span class="k">BASIC PAY</span><span class="v">${t.basicPay ? '₹' + MBHS.esc(t.basicPay) : '--'}</span></div>
+            <div class="t-kv"><span class="k">HRA</span><span class="v">${MBHS.esc(t.hraPct || '10%')}</span></div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <div>
+              <label style="font-size:0.67rem; color:#64748b; font-weight:700;">ABSENTY</label>
+              <input ${lkAbs} type="text" class="inline-input" value="${MBHS.esc(t.absenty || '')}" onchange="patchField('${t.id}','absenty',this.value)" />
+            </div>
+            <div>
+              <label style="font-size:0.67rem; color:#64748b; font-weight:700;">PDF श्रेणी</label>
+              <select ${lkRoute} class="route-select route-${t.pdfTarget}" onchange="changePdfRoute('${t.id}',this.value)">
+                <option value="BPSC" ${t.pdfTarget === 'BPSC' ? 'selected' : ''}>🟦 BPSC PDF</option>
+                <option value="EXC" ${t.pdfTarget === 'EXC' ? 'selected' : ''}>🟩 विशिष्ट PDF</option>
+                <option value="TRANSFERRED" ${t.pdfTarget === 'TRANSFERRED' ? 'selected' : ''}>🟥 Transferred</option>
+              </select>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function patchField(id, field, val) {
+      const t = MBHS.state.teachers.find(x => x.id === id);
+      if (!t || MBHS.isFieldLocked(t, field)) return;
+      MBHS.pushUndo(`${t.name} (${field})`);
+      const _oldV = t[field] || '';
+      t[field] = String(val ?? '').trim();
+      MBHS.logActivity({ module: 'index', action: `फ़ील्ड एडिट (${field})`, targetId: t.id, targetName: t.name, field, oldVal: _oldV, newVal: t[field], revertable: true });
+      if (field === 'basicPay' && t.basicPay) {
+        const p = parseFloat(t.hraPct) || 10;
+        t.hra = String(Math.round(Number(t.basicPay) * p / 100));
+      }
+      MBHS.saveAdminState();
+      renderDirectory();
+    }
+
+    function patchDateField(id, field, isoVal) {
+      const t = MBHS.state.teachers.find(x => x.id === id);
+      if (!t || MBHS.isFieldLocked(t, field)) return;
+      MBHS.pushUndo(`${t.name} (${field})`);
+      const _oldV = t[field] || '';
+      t[field] = MBHS.fromISODate(isoVal);
+      MBHS.logActivity({ module: 'index', action: `तिथि एडिट (${field})`, targetId: t.id, targetName: t.name, field, oldVal: _oldV, newVal: t[field], revertable: true });
+      MBHS.saveAdminState();
+      renderDirectory();
+    }
+
+    function patchHraPct(id, sel) {
+      const t = MBHS.state.teachers.find(x => x.id === id);
+      if (!t || MBHS.isFieldLocked(t, 'hraPct')) return;
+      let val = sel.value;
+      if (val === '__CUSTOM__') {
+        const c = prompt('कस्टम HRA % लिखें:', t.hraPct || '10%');
+        if (!c || !c.trim()) { sel.value = t.hraPct || '10%'; return; }
+        val = c.trim();
+        if (!val.endsWith('%') && !isNaN(Number(val))) val += '%';
+      }
+      MBHS.pushUndo(`${t.name} HRA`);
+      t.hraPct = val;
+      if (t.basicPay) {
+        const p = parseFloat(val);
+        if (!isNaN(p)) t.hra = String(Math.round(Number(t.basicPay) * p / 100));
+      }
+      MBHS.saveAdminState();
+      renderDirectory();
+    }
+
+    function changePdfRoute(id, newTarget) {
+      const t = MBHS.state.teachers.find(x => x.id === id);
+      if (!t || MBHS.isFieldLocked(t, 'pdfTarget')) return;
+      MBHS.pushUndo(`${t.name} श्रेणी`);
+      t.pdfTarget = newTarget;
+      if (newTarget !== 'TRANSFERRED') t.origTarget = newTarget;
+      MBHS.ensureOrderArrays();
+      MBHS.saveAdminState(true);
+      renderDirectory();
+      MBHS.showToast(`${t.name} → ${newTarget}`);
+    }
+
+    function bulkAbsenty(val) {
+      if (MBHS.state.settings.masterLock === 'FULL') { MBHS.showToast('🔒 पूर्ण लॉक चालू है'); return; }
+      MBHS.pushUndo('बल्क Absenty');
+      MBHS.state.teachers.forEach(t => { if (t.pdfTarget !== 'TRANSFERRED' && !t.locked) t.absenty = val; });
+      MBHS.saveAdminState(true);
+      renderDirectory();
+      MBHS.showToast(`Absenty "${val || 'खाली'}" सेट किया गया`);
+    }
+
+    function bulkHra(pct) {
+      if (MBHS.state.settings.masterLock !== 'OFF') { MBHS.showToast('🔐 पहले मास्टर लॉक खोलें'); return; }
+      MBHS.pushUndo('बल्क HRA');
+      MBHS.state.teachers.forEach(t => {
+        if (t.locked) return;
+        t.hraPct = pct;
+        if (t.basicPay) t.hra = String(Math.round(Number(t.basicPay) * (parseFloat(pct) || 10) / 100));
+      });
+      MBHS.saveAdminState(true);
+      renderDirectory();
+      MBHS.showToast(`सभी HRA = ${pct} सेट किया गया`);
+    }
+
+    function startNewMonth() {
+      if (!confirm('क्या आप नया महीना शुरू करना चाहते हैं? (पत्रांक/दिनांक खाली होंगे और Absenty = NIL होगा)')) return;
+      MBHS.pushUndo('नया महीना');
+      const s = MBHS.state.settings;
+      s.letterBpsc = ''; s.letterExc = ''; s.dateBpsc = ''; s.dateExc = '';
+      MBHS.state.teachers.forEach(t => { if (t.pdfTarget !== 'TRANSFERRED') { t.absenty = 'NIL'; t.remarks = ''; } });
+      MBHS.saveAdminState(true);
+      renderAll();
+      MBHS.showToast('🗓️ नया महीना रीसेट हो गया');
+    }
+
+    /* ===== GLOBAL CUSTOM COLUMNS MANAGER ===== */
+    function openCustomFieldsModal() {
+      renderCustomFieldsList();
+      document.getElementById('custom-fields-modal').classList.add('open');
+    }
+
+    function renderCustomFieldsList() {
+      const cfs = MBHS.state.settings.customFields || [];
+      document.getElementById('cf-list').innerHTML = cfs.length
+        ? cfs.map(cf => `
+          <div class="doc-item">
+            <strong>${MBHS.esc(cf.label)}</strong>
+            <button class="btn btn-danger btn-xs" onclick="removeCustomField('${cf.key}')">🗑️ हटाएँ</button>
+          </div>
+        `).join('')
+        : `<div style="font-size:0.8rem; color:var(--muted); text-align:center; padding:12px;">अभी कोई अतिरिक्त कस्टम कॉलम नहीं जोड़ा गया है।</div>`;
+    }
+
+    function addCustomField() {
+      const inp = document.getElementById('new-cf-label');
+      const label = inp.value.trim();
+      if (!label) return;
+      const key = 'cf_' + Date.now();
+      MBHS.pushUndo('कस्टम कॉलम जोड़ा');
+      if (!Array.isArray(MBHS.state.settings.customFields)) MBHS.state.settings.customFields = [];
+      MBHS.state.settings.customFields.push({ key, label });
+      inp.value = '';
+      MBHS.saveAdminState(true);
+      renderCustomFieldsList();
+      MBHS.showToast(`🧩 "${label}" सभी शिक्षकों में जुड़ गया`);
+    }
+
+    function removeCustomField(key) {
+      if (!confirm('इस कस्टम कॉलम को हटाएँ?')) return;
+      MBHS.pushUndo('कस्टम कॉलम हटाया');
+      MBHS.state.settings.customFields = (MBHS.state.settings.customFields || []).filter(c => c.key !== key);
+      MBHS.saveAdminState(true);
+      renderCustomFieldsList();
+    }
+
+    /* ===== FULL PROFILE MODAL + CLOUDINARY PHOTO & MULTI-PDF ===== */
+    function populateModalSubtype(target, val) {
+      document.getElementById('m-subtype').innerHTML = getSubtypeOptions(target === 'TRANSFERRED' ? 'BPSC' : target, val);
+    }
+    function onModalTargetChange() {
+      const t = document.getElementById('m-target').value;
+      populateModalSubtype(t, t === 'EXC' ? '1' : 'TRE-1');
+    }
+    function copyServiceToCurrentInModal() {
+      const sv = document.getElementById('m-dojs').value;
+      if (!sv) { MBHS.showToast('पहले DOJ Service चुनें'); return; }
+      document.getElementById('m-dojc').value = sv;
+    }
+
+    function renderModalPhoto() {
+      const box = document.getElementById('m-photo-preview');
+      const rmBtn = document.getElementById('btn-remove-photo');
+      if (modalPhotoUrl) {
+        box.innerHTML = `<img src="${MBHS.esc(modalPhotoUrl)}" style="width:100%; height:100%; object-fit:cover;" />`;
+        rmBtn.classList.remove('hidden');
+      } else {
+        box.innerHTML = '👤';
+        rmBtn.classList.add('hidden');
+      }
+    }
+
+    async function onPhotoSelected(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const btn = document.getElementById('btn-upload-photo');
+      btn.disabled = true; btn.textContent = '⏳ कंप्रेस एवं अपलोड...';
+      try {
+        const compressed = await MBHS.compressImageFile(file, 480, 0.72);
+        const up = await MBHS.uploadToCloudinary(compressed, 'teacher_photo.jpg', true);
+        modalPhotoUrl = up.url;
+        renderModalPhoto();
+        MBHS.showToast(`📸 फ़ोटो अपलोड हो गई (${Math.round(compressed.size / 1024)} KB)`);
+      } catch (err) {
+        console.error(err);
+        alert('फ़ोटो अपलोड नहीं हो सकी। Cloudinary Upload Preset (mbhs_teachers) जांचें।');
+      } finally {
+        btn.disabled = false; btn.textContent = '📤 फ़ोटो अपलोड';
+        e.target.value = '';
+      }
+    }
+
+    function removeModalPhoto() { modalPhotoUrl = ''; renderModalPhoto(); }
+
+    function renderModalDocs() {
+      const box = document.getElementById('m-docs-list');
+      if (!modalDocs.length) {
+        box.innerHTML = `<div style="font-size:0.78rem; color:var(--muted);">कोई PDF या दस्तावेज़ अपलोड नहीं है।</div>`;
+        return;
+      }
+      box.innerHTML = modalDocs.map((d, i) => `
+        <div class="doc-item">
+          <div>
+            <strong>📄 ${MBHS.esc(d.label || d.name)}</strong>
+            <div style="font-size:0.7rem; color:var(--muted);">${MBHS.esc(d.name || '')}</div>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <a class="btn btn-primary btn-xs" href="${MBHS.esc(d.url)}" target="_blank" rel="noopener">👁️ प्रिव्यू</a>
+            <button type="button" class="btn btn-danger btn-xs" onclick="removeModalDoc(${i})">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function onDocSelected(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const btn = document.getElementById('btn-upload-doc');
+      const lbl = document.getElementById('m-doc-label').value.trim() || file.name.replace(/\.[^.]+$/, '');
+      btn.disabled = true; btn.textContent = '⏳ अपलोड हो रहा...';
+      try {
+        const up = await MBHS.uploadToCloudinary(file, file.name, false);
+        modalDocs.push({ label: lbl, name: file.name, url: up.url, uploadedAt: Date.now() });
+        document.getElementById('m-doc-label').value = '';
+        renderModalDocs();
+        MBHS.showToast(`📎 "${lbl}" अपलोड हो गया!`);
+      } catch (err) {
+        console.error(err);
+        alert('फ़ाइल अपलोड में त्रुटि आई। Cloudinary में "Allow delivery of PDF and ZIP files" ऑन होना चाहिए।');
+      } finally {
+        btn.disabled = false; btn.textContent = '📎 PDF / फ़ोटो अपलोड';
+        e.target.value = '';
+      }
+    }
+
+    function removeModalDoc(idx) {
+      modalDocs.splice(idx, 1);
+      renderModalDocs();
+    }
+
+    function openModal(id) {
+      editingAltMobile = '';
+      const cfs = MBHS.state.settings.customFields || [];
+      const cfSec = document.getElementById('m-custom-section');
+      const cfGrid = document.getElementById('m-custom-grid');
+
+      const t = id ? MBHS.state.teachers.find(x => x.id === id) : null;
+      if (!t && MBHS.state.settings.masterLock !== 'OFF') {
+        MBHS.showToast('🔐 नया शिक्षक जोड़ने के लिए पहले मास्टर लॉक खोलें');
+        return;
+      }
+
+      if (cfs.length) {
+        cfSec.classList.remove('hidden');
+        cfGrid.innerHTML = cfs.map(cf => `
+          <div class="field">
+            <label>${MBHS.esc(cf.label)}</label>
+            <input type="text" id="m-cf-${MBHS.esc(cf.key)}" value="${MBHS.esc(t && t.custom && t.custom[cf.key] || '')}" />
+          </div>
+        `).join('');
+      } else {
+        cfSec.classList.add('hidden');
+      }
+
+      if (t) {
+        document.getElementById('modal-title').textContent = `✏️ प्रोफ़ाइल — ${t.name}`;
+        document.getElementById('m-id').value = t.id;
+        document.getElementById('m-name').value = t.name || '';
+        document.getElementById('m-target').value = t.pdfTarget;
+        document.getElementById('m-class').value = t.teacherClass || '';
+        populateModalSubtype(t.pdfTarget === 'TRANSFERRED' ? (t.origTarget || 'BPSC') : t.pdfTarget, t.subType || '');
+        document.getElementById('m-desig').value = t.designation || '';
+        document.getElementById('m-subj').value = t.subject || '';
+        document.getElementById('m-tid').value = t.teacherId || '';
+        document.getElementById('m-empId').value = t.employeeId || '';
+        document.getElementById('m-pran').value = t.pran || '';
+        document.getElementById('m-dojs').value = MBHS.toISODate(t.dojService);
+        document.getElementById('m-dojExcl').value = MBHS.toISODate(t.dojExclusive);
+        document.getElementById('m-dojc').value = MBHS.toISODate(t.dojCurrent);
+        document.getElementById('m-mob').value = t.mobile || '';
+        document.getElementById('m-basic').value = t.basicPay || '';
+        document.getElementById('m-hrapct').value = t.hraPct || '10%';
+        document.getElementById('m-hra').value = t.hra || '';
+        document.getElementById('m-abs').value = t.absenty || '';
+        document.getElementById('m-rem').value = t.remarks || '';
+        document.getElementById('m-bankName').value = t.bankName || '';
+        document.getElementById('m-bankAccount').value = t.bankAccount || '';
+        document.getElementById('m-ifsc').value = t.ifsc || '';
+        document.getElementById('m-pan').value = t.pan || '';
+        document.getElementById('m-fatherName').value = t.fatherName || '';
+        document.getElementById('m-address').value = t.address || '';
+        document.getElementById('m-dob').value = MBHS.toISODate(t.dob);
+        document.getElementById('m-retirementDate').value = MBHS.toISODate(t.retirementDate);
+        modalPhotoUrl = t.photoUrl || '';
+        modalDocs = JSON.parse(JSON.stringify(t.documents || []));
+        document.getElementById('m-delete-btn').style.display = MBHS.can('directoryDelete') ? 'inline-flex' : 'none';
+        if (t.altMobile) {
+          editingAltMobile = t.altMobile;
+          document.getElementById('m-altmob-wrap').style.display = 'flex';
+          document.getElementById('m-altmob-btn').textContent = `🔄 पुराना नंबर लगाएँ: ${t.altMobile}`;
+        } else {
+          document.getElementById('m-altmob-wrap').style.display = 'none';
+        }
+      } else {
+        document.getElementById('modal-title').textContent = '➕ नया शिक्षक जोड़ें';
+        document.getElementById('m-id').value = '';
+        ['m-name','m-desig','m-subj','m-tid','m-empId','m-pran','m-dojs','m-dojExcl','m-dojc','m-mob','m-basic','m-hra','m-rem','m-bankName','m-bankAccount','m-ifsc','m-pan','m-fatherName','m-address','m-dob','m-retirementDate'].forEach(i => document.getElementById(i).value = '');
+        document.getElementById('m-target').value = 'BPSC';
+        document.getElementById('m-class').value = '9-10';
+        populateModalSubtype('BPSC', 'TRE-3');
+        document.getElementById('m-hrapct').value = '10%';
+        document.getElementById('m-abs').value = 'NIL';
+        modalPhotoUrl = ''; modalDocs = [];
+        document.getElementById('m-delete-btn').style.display = 'none';
+        document.getElementById('m-altmob-wrap').style.display = 'none';
+      }
+
+      renderModalPhoto();
+      renderModalDocs();
+      applyModalLockNotice(t);
+      document.getElementById('teacher-modal').classList.add('open');
+    }
+
+    function applyModalLockNotice(t) {
+      const ml = MBHS.state.settings.masterLock || 'OFF';
+      const notice = document.getElementById('modal-lock-notice');
+      const txt = document.getElementById('modal-lock-notice-txt');
+      const uBtn = document.getElementById('modal-quick-unlock-btn');
+      const sBtn = document.getElementById('m-save-btn');
+      const modalEl = document.getElementById('teacher-modal');
+      const controls = modalEl.querySelectorAll('input, select, textarea, button');
+
+      const isFullyLocked = (ml === 'FULL') || Boolean(t && t.locked);
+      const isAbsOnly = (!isFullyLocked && ml === 'ABSENTY_ONLY');
+
+      // Strictly lock/unlock EVERY editable control & action button inside the modal!
+      controls.forEach(el => {
+        if (el.dataset && el.dataset.alwaysEnabled === '1') {
+          el.disabled = false;
+          return;
+        }
+        if (isFullyLocked) {
+          el.disabled = true;
+        } else if (isAbsOnly) {
+          const allowedInAbs = (el.id === 'm-abs' || el.id === 'm-rem' || el.id === 'm-save-btn');
+          el.disabled = !allowedInAbs;
+        } else {
+          el.disabled = false;
+        }
+      });
+
+      if (ml === 'FULL') {
+        notice.classList.remove('hidden');
+        txt.textContent = '🔒 पूर्ण लॉक सक्रिय है — एडिट करने के लिए ऊपर से मास्टर लॉक खोलें।';
+        uBtn.style.display = 'none';
+        sBtn.disabled = true;
+      } else if (t && t.locked) {
+        notice.classList.remove('hidden');
+        txt.textContent = '🔒 यह शिक्षक पूर्णतः लॉक है — एडिट करने के लिए पहले अनलॉक करें।';
+        uBtn.style.display = 'inline-flex';
+        uBtn.disabled = false;
+        sBtn.disabled = true;
+      } else if (isAbsOnly) {
+        notice.classList.remove('hidden');
+        txt.textContent = '🔐 मास्टर लॉक (केवल Absenty व Remarks एडिट होगा)।';
+        uBtn.style.display = 'none';
+        sBtn.disabled = false;
+      } else {
+        notice.classList.add('hidden');
+        sBtn.disabled = false;
+      }
+    }
+
+    function unlockTeacherInModal() {
+      const id = document.getElementById('m-id').value;
+      const t = MBHS.state.teachers.find(x => x.id === id);
+      if (!t) return;
+      t.locked = false;
+      MBHS.saveAdminState(true);
+      applyModalLockNotice(t);
+      renderDirectory();
+    }
+
+    function swapAltMobile() {
+      if (!editingAltMobile) return;
+      const cur = document.getElementById('m-mob').value;
+      document.getElementById('m-mob').value = editingAltMobile;
+      editingAltMobile = cur;
+      document.getElementById('m-altmob-btn').textContent = `🔄 बदलें: ${editingAltMobile}`;
+    }
+
+    function autoCalcHraModal() {
+      const b = Number(document.getElementById('m-basic').value);
+      const p = parseFloat(document.getElementById('m-hrapct').value);
+      if (b > 0 && !isNaN(p)) document.getElementById('m-hra').value = Math.round(b * p / 100);
+    }
+
+    function closeModal() { document.getElementById('teacher-modal').classList.remove('open'); }
+
+    function saveTeacherFromModal() {
+      const name = document.getElementById('m-name').value.trim();
+      if (!name) { alert('शिक्षक का नाम लिखें।'); return; }
+      const id = document.getElementById('m-id').value;
+      const target = document.getElementById('m-target').value;
+      const customObj = {};
+      (MBHS.state.settings.customFields || []).forEach(cf => {
+        const el = document.getElementById('m-cf-' + cf.key);
+        if (el) customObj[cf.key] = el.value.trim();
+      });
+
+      const payload = {
+        name,
+        pdfTarget: target,
+        origTarget: target === 'TRANSFERRED' ? 'BPSC' : target,
+        teacherClass: document.getElementById('m-class').value,
+        subType: document.getElementById('m-subtype').value,
+        designation: document.getElementById('m-desig').value.trim(),
+        subject: document.getElementById('m-subj').value.trim(),
+        teacherId: document.getElementById('m-tid').value.trim(),
+        employeeId: document.getElementById('m-empId').value.trim(),
+        pran: document.getElementById('m-pran').value.trim(),
+        dojService: MBHS.fromISODate(document.getElementById('m-dojs').value),
+        dojExclusive: MBHS.fromISODate(document.getElementById('m-dojExcl').value),
+        dojCurrent: MBHS.fromISODate(document.getElementById('m-dojc').value),
+        mobile: document.getElementById('m-mob').value.trim(),
+        basicPay: document.getElementById('m-basic').value.trim(),
+        hraPct: document.getElementById('m-hrapct').value || '10%',
+        hra: document.getElementById('m-hra').value.trim(),
+        absenty: document.getElementById('m-abs').value.trim(),
+        remarks: document.getElementById('m-rem').value.trim(),
+        bankName: document.getElementById('m-bankName').value.trim(),
+        bankAccount: document.getElementById('m-bankAccount').value.trim(),
+        ifsc: document.getElementById('m-ifsc').value.trim().toUpperCase(),
+        pan: document.getElementById('m-pan').value.trim().toUpperCase(),
+        fatherName: document.getElementById('m-fatherName').value.trim(),
+        address: document.getElementById('m-address').value.trim(),
+        dob: MBHS.fromISODate(document.getElementById('m-dob').value),
+        retirementDate: MBHS.fromISODate(document.getElementById('m-retirementDate').value),
+        photoUrl: modalPhotoUrl,
+        documents: modalDocs,
+        custom: customObj,
+        altMobile: editingAltMobile,
+        isNew: false
+      };
+
+      MBHS.pushUndo(id ? `${name} एडिट` : `${name} जोड़ा`);
+      if (id) {
+        const t = MBHS.state.teachers.find(x => x.id === id);
+        if (t) Object.assign(t, payload);
+      } else {
+        MBHS.state.teachers.push({ id: 'T' + Date.now(), locked: false, note: '', ...payload });
+      }
+      MBHS.ensureOrderArrays();
+      MBHS.saveAdminState(true);
+      closeModal();
+      renderDirectory();
+      MBHS.logActivity({ module: 'index', action: id ? 'प्रोफ़ाइल एडिट सेव' : 'नया शिक्षक जोड़ा', targetId: id || '', targetName: name });
+      MBHS.showToast(`💾 ${name} सेव हो गया`);
+    }
+
+    function deleteTeacherFromModal() {
+      if (!MBHS.can('directoryDelete')) { MBHS.showToast('🚫 Co-Admin को डिलीट करने की अनुमति नहीं है'); return; }
+      const id = document.getElementById('m-id').value;
+      const t = MBHS.state.teachers.find(x => x.id === id);
+      if (!t || !confirm(`"${t.name}" को हमेशा के लिए हटाएँ?`)) return;
+      MBHS.pushUndo(`${t.name} हटाया`);
+      MBHS.state.teachers = MBHS.state.teachers.filter(x => x.id !== id);
+      MBHS.ensureOrderArrays();
+      MBHS.saveAdminState(true);
+      closeModal();
+      renderDirectory();
+      MBHS.showToast('🗑️ हटा दिया गया');
+    }
+
+    /* ===== ARCHIVES ===== */
+    async function saveMonthlyArchive() {
+      const s = MBHS.state.settings;
+      const label = prompt('इस मासिक आर्काइव का नाम लिखें:', `${s.month || 'माह'} 20${s.year || '26'}`);
+      if (!label || !label.trim()) return;
+      await MBHS.adminArchivesCol().doc('arch_' + Date.now()).set({
+        label: label.trim(),
+        savedAt: Date.now(),
+        bpscCount: MBHS.getOrderedTeachers('BPSC').length,
+        excCount: MBHS.getOrderedTeachers('EXC').length,
+        settings: JSON.parse(JSON.stringify(MBHS.state.settings)),
+        teachers: JSON.parse(JSON.stringify(MBHS.state.teachers))
+      });
+      MBHS.showToast(`📦 "${label.trim()}" सेव हो गया`);
+    }
+
+    function renderArchives() {
+      const arr = MBHS.state.archives || [];
+      document.getElementById('arch-cnt').textContent = arr.length;
+      const box = document.getElementById('archive-list');
+      if (!arr.length) {
+        box.innerHTML = `<div style="grid-column:1/-1; font-size:0.82rem; color:var(--muted);">अभी कोई मासिक आर्काइव सेव नहीं है।</div>`;
+        return;
+      }
+      box.innerHTML = arr.map(a => `
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:11px; display:flex; flex-direction:column; gap:7px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:#4c1d95;">📁 ${MBHS.esc(a.label)}</strong>
+            <button class="btn btn-danger btn-xs" onclick="deleteArchive('${a.id}')">🗑️</button>
+          </div>
+          <div style="font-size:0.74rem; color:var(--muted);">BPSC: ${a.bpscCount ?? 0} • विशिष्ट: ${a.excCount ?? 0}</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <a class="btn btn-primary btn-xs" href="absenty.html?type=BPSC&archive=${encodeURIComponent(a.id)}">📄 BPSC देखें</a>
+            <a class="btn btn-exc btn-xs" href="absenty.html?type=EXC&archive=${encodeURIComponent(a.id)}">📄 विशिष्ट देखें</a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function deleteArchive(id) {
+      if (!confirm('यह आर्काइव हटाएँ?')) return;
+      await MBHS.adminArchivesCol().doc(id).delete();
+      MBHS.showToast('🗑️ आर्काइव हटा दिया गया');
+    }
+
+    /* ===== CSV / JSON / EXCEL IMPORT ===== */
+    function exportCSV() {
+      const cfs = MBHS.state.settings.customFields || [];
+      const headers = ['SL', 'Status', 'Name', 'Class', 'TRE_EXC', 'ESKS_ID', 'Employee_ID', 'PRAN', 'DOJ_Service', 'DOJ_Exclusive', 'DOJ_Current', 'Mobile', 'Basic', 'HRA_Pct', 'Absenty', 'Remarks', 'Designation', 'Subject', 'Bank', 'Account', 'IFSC', 'PAN', ...cfs.map(c => c.label)];
+      const rows = MBHS.getMasterTeachers().map((t, i) => [
+        i + 1, t.pdfTarget, t.name, t.teacherClass, t.subType, t.teacherId, t.employeeId || '', t.pran, t.dojService, t.dojExclusive || '', t.dojCurrent,
+        t.mobile, t.basicPay, t.hraPct || '10%', t.absenty, t.remarks, t.designation, t.subject,
+        t.bankName, t.bankAccount, t.ifsc, t.pan, ...cfs.map(c => (t.custom && t.custom[c.key]) || '')
+      ]);
+      const lines = [headers, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      MBHS.downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), 'MBHS_Teachers_Master.csv');
+      MBHS.showToast('📥 CSV डाउनलोड हो गया');
+    }
+
+    function exportJSON() {
+      const safeSettings = JSON.parse(JSON.stringify(MBHS.state.settings));
+      if (safeSettings.staffConfig) safeSettings.staffConfig.staffPin = '';
+      MBHS.downloadBlob(new Blob([JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        settings: safeSettings,
+        teachers: MBHS.state.teachers,
+        presets: MBHS.state.presets
+      }, null, 2)], { type: 'application/json' }), 'MBHS_Portal_Backup.json');
+      MBHS.showToast('💾 JSON बैकअप डाउनलोड हो गया');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.teachers)) throw new Error('Invalid');
+          MBHS.pushUndo('JSON रीस्टोर');
+          const keepStaffCfg = MBHS.state.settings.staffConfig;
+          MBHS.state.settings = { ...MBHS.DEFAULT_SETTINGS, ...(parsed.settings || {}), staffConfig: keepStaffCfg };
+          MBHS.state.teachers = parsed.teachers.map(t => ({ ...t, hraPct: t.hraPct || '10%', locked: !!t.locked, custom: t.custom || {}, documents: t.documents || [] }));
+          if (Array.isArray(parsed.presets)) MBHS.state.presets = parsed.presets;
+          MBHS.ensureOrderArrays();
+          MBHS.saveAdminState(true);
+          renderAll();
+          MBHS.showToast(`✅ ${MBHS.state.teachers.length} शिक्षकों का डेटा रीस्टोर हुआ`);
+        } catch (err) { alert('अमान्य JSON फ़ाइल।'); }
+      };
+      r.readAsText(file);
+      e.target.value = '';
+    }
+
+    function importEShikshaExcel(e) {
+      const file = e.target.files[0];
+      if (!file || typeof XLSX === 'undefined') return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const wb = XLSX.read(ev.target.result, { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+          const hdrIdx = rows.findIndex(row => row.some(c => String(c).trim().toLowerCase() === 'teacher id'));
+          if (hdrIdx < 0) { alert('"Teacher ID" कॉलम नहीं मिला।'); return; }
+          const hdr = rows[hdrIdx].map(c => String(c).trim().toLowerCase());
+          const iTid = hdr.indexOf('teacher id'), iName = hdr.indexOf('teacher name'), iTitle = hdr.indexOf('teacher title'), iMob = hdr.indexOf('mobile no');
+          MBHS.pushUndo('e-Shikshakosh मर्ज');
+          const seen = new Set();
+          let added = 0, updated = 0;
+          for (let i = hdrIdx + 1; i < rows.length; i++) {
+            const row = rows[i];
+            const name = String(row[iName] || '').trim().replace(/\s+/g, ' ');
+            const tid = String(row[iTid] || '').trim();
+            if (!name) continue;
+            seen.add(name.toUpperCase());
+            const title = String(row[iTitle] || '').trim().toUpperCase();
+            const mob = String(row[iMob] || '').trim();
+            const isExc = title.includes('EXCLUSIVE');
+            const target = isExc ? 'EXC' : 'BPSC';
+            const subM = title.match(/(\d)/);
+            const subType = isExc ? '1' : (subM ? `TRE-${subM[1]}` : 'TRE-1');
+            const ex = MBHS.state.teachers.find(t => t.name.toUpperCase() === name.toUpperCase() || (tid && t.teacherId === tid));
+            if (ex) {
+              ex.teacherId = tid || ex.teacherId;
+              if (mob) ex.mobile = mob;
+              ex.pdfTarget = target; ex.origTarget = target;
+              if (!isExc) ex.subType = subType;
+              updated++;
+            } else {
+              MBHS.state.teachers.push({
+                id: 'T' + Date.now() + '_' + i, name: name.toUpperCase(), pdfTarget: target, origTarget: target,
+                subType: isExc ? '' : subType, teacherClass: '', teacherId: tid, pran: '', dojService: '', dojCurrent: '',
+                mobile: mob, basicPay: '', hra: '', hraPct: '10%', absenty: 'NIL', remarks: '', designation: '', subject: '',
+                locked: false, custom: {}, documents: [], note: ''
+              });
+              added++;
+            }
+          }
+          let trCnt = 0;
+          MBHS.state.teachers.forEach(t => {
+            if (t.pdfTarget !== 'TRANSFERRED' && !seen.has(t.name.toUpperCase())) {
+              t.pdfTarget = 'TRANSFERRED'; trCnt++;
+            }
+          });
+          MBHS.ensureOrderArrays();
+          MBHS.saveAdminState(true);
+          renderDirectory();
+          MBHS.showToast(`Excel मर्ज: ${updated} अपडेट, ${added} नए, ${trCnt} Transferred`);
+        } catch (err) { alert('Excel पढ़ने में त्रुटि आई।'); }
+      };
+      r.readAsArrayBuffer(file);
+      e.target.value = '';
+    }
+
+    MBHS.boot('index', onReady, () => renderAll());
+  </script>
+</body>
+</html>
