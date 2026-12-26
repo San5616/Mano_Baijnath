@@ -18,7 +18,7 @@
   </style>
   <style>
     :root { --pdf-right-cm: 0.6cm; --pdf-bottom-cm: 0.6cm; }
-    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm) !important; }
+    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm); }
     .right-guide {
       position: absolute; top: 0; bottom: 0; right: 0; width: var(--pdf-right-cm);
       background: repeating-linear-gradient(45deg, rgba(109, 40, 217, 0.05), rgba(109, 40, 217, 0.05) 4px, transparent 4px, transparent 9px);
@@ -110,6 +110,7 @@
       #pb-sidebar { display: none !important; }
       table.pb-table th { background: #fff !important; }
       .right-guide, .bottom-guide { display: none !important; }
+      .pdf-sheet, .pdf-sheet.portrait { width: 100% !important; max-width: 100% !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
     }
   </style>
 </head>

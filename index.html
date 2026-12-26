@@ -665,6 +665,13 @@
               <option value="teacher">केवल स्कूल शिक्षक (Mode B)</option>
               <option value="admin">केवल Master Admin</option>
             </select>
+            <select id="act-revert-window" class="inline-select" style="width:auto; border-color:#f59e0b; background:#fffbeb; font-weight:700;" title="कितने समय बाद Revert बटन अपने आप लॉक हो जाए" onchange="setRevertWindowHours(Number(this.value))">
+              <option value="24">⏱️ Revert सीमा: 24 घंटे (सुरक्षित)</option>
+              <option value="72">⏱️ Revert सीमा: 3 दिन</option>
+              <option value="168">⏱️ Revert सीमा: 7 दिन</option>
+              <option value="0">🔒 Revert हमेशा बंद (लॉक)</option>
+            </select>
+            <button type="button" class="btn btn-light btn-sm" onclick="lockAllCurrentActivityLogs()" title="अभी के सभी लॉग्स का Revert स्थायी रूप से लॉक करें">🔒 सभी लॉक करें</button>
             <input type="text" id="act-search" class="search-box" placeholder="🔍 नाम, मॉड्यूल या कार्य खोजें..." oninput="renderActivityLogs()" />
           </div>
           <div style="max-height:320px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
@@ -1230,10 +1237,58 @@ service cloud.firestore {
       if (t) MBHS.toggleTeacherSelfAccess(t, flag);
     }
 
-    /* ===== IMMUTABLE ACTIVITY LOG RENDERER & 1-CLICK REVERT ===== */
+    /* ===== IMMUTABLE ACTIVITY LOG RENDERER + AUTO-EXPIRY & LOCKABLE REVERT ===== */
+    function getRevertWindowHours() {
+      const v = MBHS.state.settings.revertWindowHours;
+      return (v === 0 || v === 24 || v === 72 || v === 168) ? v : 24;
+    }
+
+    function setRevertWindowHours(hrs) {
+      if (!MBHS.isMasterAdmin()) return;
+      MBHS.state.settings.revertWindowHours = Number(hrs);
+      MBHS.saveAdminState(true);
+      renderActivityLogs();
+      MBHS.showToast(hrs === 0 ? '🔒 सभी Revert बटन बंद (लॉक) कर दिए गए' : `⏱️ Revert समय-सीमा ${hrs} घंटे सेट हो गई`);
+    }
+
+    function lockActivityLogRevert(logId, silent) {
+      if (!MBHS.isMasterAdmin() || !logId) return;
+      if (!Array.isArray(MBHS.state.settings.lockedLogIds)) MBHS.state.settings.lockedLogIds = [];
+      if (!MBHS.state.settings.lockedLogIds.includes(logId)) {
+        MBHS.state.settings.lockedLogIds.push(logId);
+        if (MBHS.state.settings.lockedLogIds.length > 350) {
+          MBHS.state.settings.lockedLogIds = MBHS.state.settings.lockedLogIds.slice(-300);
+        }
+        MBHS.saveAdminState(true);
+      }
+      renderActivityLogs();
+      if (!silent) MBHS.showToast('✅ यह अपडेट फाइनल लॉक हो गया (अब गलती से Revert नहीं होगा)');
+    }
+
+    function lockAllCurrentActivityLogs() {
+      if (!MBHS.isMasterAdmin()) return;
+      const logs = MBHS.state.activityLogs || [];
+      if (!logs.length) return;
+      if (!confirm('क्या आप अभी के सभी एक्टिविटी लॉग्स का Revert बटन स्थायी रूप से लॉक करना चाहते हैं?')) return;
+      if (!Array.isArray(MBHS.state.settings.lockedLogIds)) MBHS.state.settings.lockedLogIds = [];
+      const set = new Set(MBHS.state.settings.lockedLogIds);
+      logs.forEach(l => { if (l.revertable) set.add(l.id); });
+      MBHS.state.settings.lockedLogIds = Array.from(set).slice(-350);
+      MBHS.saveAdminState(true);
+      renderActivityLogs();
+      MBHS.showToast('🔒 सभी मौजूदा लॉग्स फाइनल लॉक हो गए!');
+    }
+
     function renderActivityLogs() {
       const logs = MBHS.state.activityLogs || [];
       const cntEl = document.getElementById('act-log-cnt'); if (cntEl) cntEl.textContent = logs.length;
+      const winSel = document.getElementById('act-revert-window');
+      const winHrs = getRevertWindowHours();
+      if (winSel) winSel.value = String(winHrs);
+      const lockedSet = new Set(MBHS.state.settings.lockedLogIds || []);
+      const now = Date.now();
+      const winMs = winHrs * 3600 * 1000;
+
       const tb = document.getElementById('act-log-tbody'); if (!tb) return;
       const roleF = document.getElementById('act-filter-role')?.value || 'ALL';
       const q = (document.getElementById('act-search')?.value || '').trim().toLowerCase();
@@ -1250,14 +1305,27 @@ service cloud.firestore {
         const dt = l.createdAt ? new Date(l.createdAt).toLocaleString('hi-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—';
         const roleTag = l.actorRole === 'coadmin' ? '🤝 Co-Admin' : (l.actorRole === 'teacher' ? '👨‍🏫 शिक्षक' : '👑 Master');
         const detail = [l.targetName, l.field ? `${l.field}: ${l.oldVal || '—'} → ${l.newVal}` : ''].filter(Boolean).join(' • ');
-        const revBtn = (MBHS.isMasterAdmin() && l.revertable && l.targetId && l.field)
-          ? `<button class="btn btn-warn btn-xs" onclick="revertActivityLog('${MBHS.esc(l.id)}')">↩️ Revert</button>` : '—';
+        let revCell = '—';
+        if (MBHS.isMasterAdmin() && l.revertable && l.targetId && l.field) {
+          const isLocked = lockedSet.has(l.id);
+          const isExpired = (winHrs === 0) || (l.createdAt && (now - l.createdAt) > winMs);
+          if (isLocked) {
+            revCell = `<span class="badge badge-green">✅ फाइनल</span>`;
+          } else if (isExpired) {
+            revCell = `<span class="badge" style="background:#e2e8f0; color:#475569;">🔒 लॉक्ड</span>`;
+          } else {
+            revCell = `<div style="display:flex; gap:4px; flex-wrap:nowrap;">
+              <button class="btn btn-warn btn-xs" onclick="revertActivityLog('${MBHS.esc(l.id)}')">↩️ Revert</button>
+              <button class="btn btn-light btn-xs" onclick="lockActivityLogRevert('${MBHS.esc(l.id)}')" title="फाइनल लॉक करें (Revert हटाएँ)">🔒</button>
+            </div>`;
+          }
+        }
         return `<tr>
           <td style="padding:6px; border-bottom:1px solid #e2e8f0; white-space:nowrap;">${MBHS.esc(dt)}</td>
           <td style="padding:6px; border-bottom:1px solid #e2e8f0;"><strong>${roleTag}</strong><div style="font-size:0.68rem; color:#64748b;">${MBHS.esc(l.actorName || '')}</div></td>
           <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(l.action || '')} <span class="badge badge-blue">${MBHS.esc(l.module || '')}</span></td>
           <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(detail || '—')}</td>
-          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${revBtn}</td>
+          <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${revCell}</td>
         </tr>`;
       }).join('');
     }
@@ -1272,6 +1340,7 @@ service cloud.firestore {
       MBHS.pushUndo(`Revert ${t.name} (${l.field})`);
       const curVal = t[l.field] || '';
       t[l.field] = l.oldVal || '';
+      lockActivityLogRevert(logId, true);
       MBHS.saveAdminState(true);
       MBHS.logActivity({ module: 'index', action: `लॉग से Revert (${l.field})`, targetId: t.id, targetName: t.name, field: l.field, oldVal: curVal, newVal: t[l.field], revertable: false });
       renderDirectory();

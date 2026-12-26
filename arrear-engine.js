@@ -60,6 +60,7 @@
     showDojService: true,
     showDojExcl: true,
     showDojSchool: true,
+    autoFitOnePage: true,
     rowsPerPage: 999,
     rowsPerPage29: 12,
     vihitPdfMode: 'auto',
@@ -1258,26 +1259,165 @@
     }
   }
 
+
+  /* ===== V11.3: TRUE WYSIWYG A4 VERTICAL AUTO-FIT ENGINE (100% FULL WIDTH + ZERO 2-PAGE SPLIT!) ===== */
+  function getExactPagePx(node, c) {
+    const isPort = node.classList.contains('portrait') || (c && c.orientation === 'portrait');
+    const isLetter = node.classList.contains('paper-letter') || (c && c.paper === 'Letter');
+    const wMm = isLetter ? (isPort ? 215.9 : 279.4) : (isPort ? 210 : 297);
+    const hMm = isLetter ? (isPort ? 279.4 : 215.9) : (isPort ? 297 : 210);
+    const pxPerMm = 96 / 25.4;
+    return { wMm, hMm, wPx: wMm * pxPerMm, hPx: hMm * pxPerMm };
+  }
+
+  function autoFitSingleSheet(node, cfg) {
+    if (!node) return { fits: true, pagesEst: 1 };
+    const c = cfg || BASE_FMT_DEFAULTS;
+    const autoOn = c.autoFitOnePage !== false;
+    const { hMm, hPx } = getExactPagePx(node, c);
+    const targetH = hPx - 14;
+
+    node.classList.remove('sheet-autofit-tight');
+    node.style.removeProperty('--pdf-row-height');
+    node.style.removeProperty('--pdf-sig-gap');
+    node.style.removeProperty('--pdf-font-size');
+    node.style.removeProperty('--pdf-th-size');
+    node.style.removeProperty('--pdf-meta-size');
+    node.style.removeProperty('--pdf-header-size');
+    node.style.removeProperty('--pdf-sum-size');
+    node.style.removeProperty('--pdf-sig-size');
+    node.style.zoom = '';
+    delete node.dataset.printZoom;
+    node.querySelectorAll('.a4-cut-line').forEach(el => el.remove());
+
+    const prevMinH = node.style.minHeight;
+    node.style.minHeight = '0';
+    let curH = node.scrollHeight;
+
+    if (autoOn && curH > targetH) {
+      node.classList.add('sheet-autofit-tight');
+      curH = node.scrollHeight;
+
+      const rowHBase = Number(c.rowHeight ?? 22);
+      const sigGBase = Number(c.sigGapPx ?? 30);
+      const minRowH = (node.dataset.fmt === 'full29') ? 10 : 12;
+      if (curH > targetH) {
+        const ratio = targetH / curH;
+        const estRowH = Math.max(minRowH, Math.floor(rowHBase * ratio * 0.92));
+        const estSigG = Math.max(8, Math.floor(sigGBase * ratio * 0.8));
+        node.style.setProperty('--pdf-row-height', estRowH + 'px');
+        node.style.setProperty('--pdf-sig-gap', estSigG + 'px');
+        curH = node.scrollHeight;
+      }
+
+      let rH = parseFloat(node.style.getPropertyValue('--pdf-row-height')) || rowHBase;
+      let fS = Number(c.fontSize ?? 8.5);
+      let thS = Number(c.thSize ?? 8.5);
+      let mS = Number(c.metaSize ?? 9.2);
+      let hS = Number(c.headerSize ?? 12.0);
+      let sumS = Number(c.sumSize ?? 8.8);
+      let sigS = Number(c.sigSize ?? 8.8);
+      const minFont = (node.dataset.fmt === 'full29') ? 6.8 : 6.0;
+
+      for (let step = 0; step < 12 && curH > targetH; step++) {
+        if (rH > minRowH) {
+          rH = Math.max(minRowH, rH - 2);
+          node.style.setProperty('--pdf-row-height', rH + 'px');
+        }
+        if (fS > minFont) {
+          fS = Math.max(minFont, +(fS - 0.35).toFixed(2));
+          thS = Math.max(minFont, +(thS - 0.3).toFixed(2));
+          mS = Math.max(minFont + 0.4, +(mS - 0.35).toFixed(2));
+          hS = Math.max(8.5, +(hS - 0.4).toFixed(2));
+          sumS = Math.max(minFont + 0.2, +(sumS - 0.3).toFixed(2));
+          sigS = Math.max(minFont + 0.2, +(sigS - 0.3).toFixed(2));
+          node.style.setProperty('--pdf-font-size', fS + 'pt');
+          node.style.setProperty('--pdf-th-size', thS + 'pt');
+          node.style.setProperty('--pdf-meta-size', mS + 'pt');
+          node.style.setProperty('--pdf-header-size', hS + 'pt');
+          node.style.setProperty('--pdf-sum-size', sumS + 'pt');
+          node.style.setProperty('--pdf-sig-size', sigS + 'pt');
+        }
+        curH = node.scrollHeight;
+        if (rH <= minRowH && fS <= minFont) break;
+      }
+
+      if (curH > targetH) {
+        const z = Math.max(0.62, Math.min(0.99, (targetH / curH) * 0.985));
+        node.dataset.printZoom = z.toFixed(4);
+      }
+    }
+
+    node.style.minHeight = prevMinH;
+
+    const tag = node.querySelector('.page-tag');
+    if (curH > hPx + 2 && !node.dataset.printZoom) {
+      const cut = document.createElement('div');
+      cut.className = 'a4-cut-line no-print';
+      cut.style.top = Math.round(hPx) + 'px';
+      cut.innerHTML = `<span>✂️ A4 पेज सीमा (${Math.round(hMm)}mm) — इसके नीचे प्रिंट में पेज 2 पर जाएगा</span>`;
+      node.appendChild(cut);
+      if (tag && !tag.textContent.includes('पेज 2')) {
+        tag.style.background = '#b91c1c';
+        tag.textContent = `⚠️ ${Math.ceil(curH / hPx)} पेज में कटेगा • ${tag.textContent}`;
+      }
+      return { fits: false, pagesEst: Math.ceil(curH / hPx) };
+    } else if (tag) {
+      tag.style.background = '#065f46';
+      if (!tag.textContent.includes('A4 फ़िट')) tag.textContent += ' • ✅ A4 फ़िट';
+    }
+    return { fits: true, pagesEst: 1 };
+  }
+
+  function applyExactA4AutoFit(viewportOrSel, cfg) {
+    const vp = typeof viewportOrSel === 'string' ? document.querySelector(viewportOrSel) : viewportOrSel;
+    if (!vp) return;
+    Array.from(vp.querySelectorAll('.pdf-sheet')).forEach(sh => autoFitSingleSheet(sh, cfg));
+  }
+
+  function prepareForNativePrint(viewportOrSel, cfg) {
+    const vp = typeof viewportOrSel === 'string' ? document.querySelector(viewportOrSel) : viewportOrSel;
+    if (!vp) return;
+    fitViewport(vp, true);
+    Array.from(vp.querySelectorAll('.pdf-sheet')).forEach(sh => {
+      autoFitSingleSheet(sh, cfg);
+      if (sh.dataset.printZoom) sh.style.zoom = sh.dataset.printZoom;
+    });
+  }
+
+  function restoreAfterNativePrint(viewportOrSel) {
+    const vp = typeof viewportOrSel === 'string' ? document.querySelector(viewportOrSel) : viewportOrSel;
+    if (!vp) return;
+    Array.from(vp.querySelectorAll('.pdf-sheet')).forEach(sh => { sh.style.zoom = ''; });
+    fitViewport(vp);
+  }
+
   /* ===== PDF CAPTURE + DOWNLOAD + WHATSAPP WEB SHARE ===== */
-  async function appendDomSheetsToPdfDoc(pdfDoc, sheetNodes) {
+  async function appendDomSheetsToPdfDoc(pdfDoc, sheetNodes, cfgProvider) {
     for (const node of sheetNodes) {
       const isPortrait = node.classList.contains('portrait');
       const pageW = isPortrait ? 595.28 : 841.89;
       const pageH = isPortrait ? 841.89 : 595.28;
-      const prevBorder = node.style.border, prevShadow = node.style.boxShadow, prevMinH = node.style.minHeight;
+      const prevBorder = node.style.border, prevShadow = node.style.boxShadow, prevMinH = node.style.minHeight, prevZoom = node.style.zoom;
+      if (typeof cfgProvider === 'function') {
+        autoFitSingleSheet(node, cfgProvider(node.dataset.fmt));
+      }
+      node.style.zoom = '';
       node.style.border = 'none';
       node.style.boxShadow = 'none';
       node.style.minHeight = '0';
       try {
+        const capW = Math.max(node.offsetWidth, node.scrollWidth);
+        const capH = node.scrollHeight;
         const canvas = await html2canvas(node, {
           scale: 2,
           useCORS: true,
           backgroundColor: '#ffffff',
           logging: false,
-          width: node.offsetWidth,
-          height: node.scrollHeight,
-          windowWidth: node.offsetWidth,
-          windowHeight: node.scrollHeight
+          width: capW,
+          height: capH,
+          windowWidth: capW,
+          windowHeight: capH
         });
         const pngImg = await pdfDoc.embedPng(canvas.toDataURL('image/png'));
         const page = pdfDoc.addPage([pageW, pageH]);
@@ -1289,6 +1429,7 @@
         node.style.border = prevBorder;
         node.style.boxShadow = prevShadow;
         node.style.minHeight = prevMinH;
+        node.style.zoom = prevZoom;
       }
     }
   }
@@ -1388,6 +1529,10 @@
     applyCssVarsForConfig,
     buildFormatSheetsHtml,
     renderPdfCanvasPages,
+    autoFitSingleSheet,
+    applyExactA4AutoFit,
+    prepareForNativePrint,
+    restoreAfterNativePrint,
     appendDomSheetsToPdfDoc,
     downloadBlob,
     deliverPdfBytes,

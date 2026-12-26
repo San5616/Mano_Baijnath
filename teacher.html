@@ -24,7 +24,7 @@
       --pdf-th-size: 8.5pt; --pdf-sum-size: 8.8pt; --pdf-sig-size: 8.8pt; --pdf-sig-gap: 32px;
       --pct-gap-px: 6px; --z-title-w: 800; --z-meta-w: 700; --z-sum-w: 700; --z-sig-w: 700;
     }
-    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm) !important; width: 297mm; min-height: 210mm; }
+    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm); width: 297mm; min-height: 210mm; }
     .pdf-sheet.portrait { width: 210mm; min-height: 297mm; }
     .right-guide { position: absolute; top: 0; bottom: 0; right: 0; width: var(--pdf-right-cm); background: repeating-linear-gradient(45deg, rgba(109,40,217,0.04), rgba(109,40,217,0.04) 4px, transparent 4px, transparent 9px); border-left: 1px dashed #8b5cf6; pointer-events: none; }
     .bottom-guide { position: absolute; bottom: 0; left: 0; right: 0; height: var(--pdf-bottom-cm); background: repeating-linear-gradient(-45deg, rgba(217,119,6,0.04), rgba(217,119,6,0.04) 4px, transparent 4px, transparent 9px); border-top: 1px dashed #f59e0b; pointer-events: none; }
@@ -127,6 +127,7 @@
 
     @media print {
       .tap-style-bar, .right-guide, .bottom-guide, .share-bar { display: none !important; }
+      .pdf-sheet, .pdf-sheet.portrait, .pdf-sheet.paper-letter { width: 100% !important; max-width: 100% !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
       .style-zone, .style-zone.zone-selected { outline: none !important; background: transparent !important; }
       .amt-pct-wrap.pct-screen-only { justify-content: center !important; padding: 0 2px !important; }
       .amt-pct-wrap.pct-screen-only .pct-tag { display: none !important; }
@@ -1025,6 +1026,9 @@
       const bpsc = isBpscUser();
 
       document.getElementById('arr-controls').innerHTML = `
+        <div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;">
+          <label style="display:flex; align-items:center; gap:4px; cursor:pointer; color:#065f46; font-weight:700;"><input type="checkbox" ${c.autoFitOnePage !== false ? 'checked' : ''} onchange="setCfg('autoFitOnePage', this.checked)" /> 🎯 ऑटो 1-पेज फ़िट</label>
+        </div>
         <div class="ctrl-group" style="background:#eff6ff; border-color:#93c5fd;">
           <span>पेज:</span>
           <select onchange="setCfg('orientation',this.value)"><option value="portrait" ${c.orientation==='portrait'?'selected':''}>Portrait</option><option value="landscape" ${c.orientation==='landscape'?'selected':''}>Landscape</option></select>
@@ -1073,6 +1077,7 @@
       document.getElementById('t-page-style').textContent = `@page { size: ${c.paper} ${c.orientation}; margin: ${c.topCm}cm ${c.rightCm}cm ${c.bottomCm}cm ${c.leftCm}cm; }`;
       document.getElementById('arr-preview').innerHTML = AE.buildFormatSheetsHtml(activeFormat, getRenderCtx(activeFormat));
       if (selectedZone) document.querySelectorAll('.style-zone').forEach(el => el.classList.toggle('zone-selected', el.dataset.zone === selectedZone));
+      AE.applyExactA4AutoFit('#arr-preview', c);
       MBHS.fitSheetsToViewport('#arr-preview');
     }
 
@@ -1096,7 +1101,7 @@
       finally { btn.disabled = false; btn.textContent = '💾 मेरा एरियर सेव करें'; }
     }
 
-    function nativePrint() { closeTapStyleBar(); MBHS.fitSheetsToViewport('#arr-preview', true); window.print(); setTimeout(() => MBHS.fitSheetsToViewport('#arr-preview'), 800); }
+    function nativePrint() { closeTapStyleBar(); AE.prepareForNativePrint('#arr-preview', getCfg()); window.print(); setTimeout(() => AE.restoreAfterNativePrint('#arr-preview'), 1000); }
     async function exportPdf(action) {
       if (!window.html2canvas || !window.PDFLib) { alert('PDF लाइब्रेरी लोड हो रही है, 2 सेकंड बाद प्रयास करें।'); return; }
       const btn = document.getElementById(action === 'share' ? 'btn-share-pdf' : 'btn-dl-pdf');
@@ -1106,7 +1111,7 @@
         document.body.classList.add('pdf-capturing'); MBHS.fitSheetsToViewport('#arr-preview', true);
         await new Promise(r => setTimeout(r, 70));
         const pdfDoc = await PDFLib.PDFDocument.create();
-        await AE.appendDomSheetsToPdfDoc(pdfDoc, Array.from(document.querySelectorAll('#arr-preview .pdf-sheet')));
+        await AE.appendDomSheetsToPdfDoc(pdfDoc, Array.from(document.querySelectorAll('#arr-preview .pdf-sheet')), getCfg);
         const bytes = await pdfDoc.save();
         document.body.classList.remove('pdf-capturing'); MBHS.fitSheetsToViewport('#arr-preview');
         let fn = (document.getElementById('auto-pdf-filename').value || 'Arrear').trim();
@@ -1151,7 +1156,7 @@
           const sheets = Array.from(stage.querySelectorAll('.pdf-sheet'));
           sheets.forEach(sh => AE.applyCssVarsForConfig(getCfg(fk), sh));
           await new Promise(r => setTimeout(r, 70));
-          await AE.appendDomSheetsToPdfDoc(merged, sheets);
+          await AE.appendDomSheetsToPdfDoc(merged, sheets, getCfg);
         }
         stage.innerHTML = '';
         const savedPdfs = (profile.documents || []).filter(d => d && d.url && (/\.pdf(\?|$)/i.test(d.url) || /\.pdf$/i.test(d.name || '')));

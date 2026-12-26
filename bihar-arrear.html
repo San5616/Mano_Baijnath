@@ -24,7 +24,7 @@
       --pdf-th-size: 8.5pt; --pdf-sum-size: 8.8pt; --pdf-sig-size: 8.8pt; --pdf-sig-gap: 32px;
       --pct-gap-px: 6px; --z-title-w: 800; --z-meta-w: 700; --z-sum-w: 700; --z-sig-w: 700;
     }
-    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm) !important; width: 297mm; min-height: 210mm; }
+    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm); width: 297mm; min-height: 210mm; }
     .pdf-sheet.portrait { width: 210mm; min-height: 297mm; }
     .right-guide { position: absolute; top: 0; bottom: 0; right: 0; width: var(--pdf-right-cm); border-left: 1px dashed #8b5cf6; pointer-events: none; }
     .bottom-guide { position: absolute; bottom: 0; left: 0; right: 0; height: var(--pdf-bottom-cm); border-top: 1px dashed #f59e0b; pointer-events: none; }
@@ -101,7 +101,7 @@
     .aio-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 6px; background: #f8fafc; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
     #aio-stage { position: fixed; left: -12000px; top: 0; pointer-events: none; }
 
-    @media print { .right-guide, .bottom-guide, .share-bar { display: none !important; } }
+    @media print { .right-guide, .bottom-guide, .share-bar { display: none !important; } .pdf-sheet, .pdf-sheet.portrait, .pdf-sheet.paper-letter { width: 100% !important; max-width: 100% !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; } }
   </style>
 </head>
 <body>
@@ -719,6 +719,7 @@
       const hasTableRpp = ['vihit_da', 'vihit_hra', 'hra_order', 'vihit_both', 'register'].includes(activeFormat);
       const isBpsc = String(profile.pdfTarget || '').toUpperCase() === 'BPSC';
       document.getElementById('arr-controls').innerHTML = `
+        <div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;"><label style="display:flex; align-items:center; gap:4px; cursor:pointer; color:#065f46; font-weight:700;"><input type="checkbox" ${c.autoFitOnePage !== false ? 'checked' : ''} onchange="setCfg('autoFitOnePage', this.checked)"/> 🎯 ऑटो 1-पेज फ़िट</label></div>
         <div class="ctrl-group"><span>पेज:</span><select onchange="setCfg('orientation',this.value)"><option value="portrait" ${c.orientation==='portrait'?'selected':''}>Portrait</option><option value="landscape" ${c.orientation==='landscape'?'selected':''}>Landscape</option></select></div>
         <div class="ctrl-group"><span>NPS:</span><select ${isHra?'disabled':''} onchange="setNpsMode(this.value==='yes')"><option value="no" ${!c.deductNps?'selected':''}>माइनस नहीं</option><option value="yes" ${c.deductNps?'selected':''}>माइनस (-10%)</option></select></div>
         ${!isHra ? `<div class="ctrl-group"><span>पूर्व एरियर:</span><select onchange="setCfg('prevArrearMode',this.value)"><option value="individual" ${c.prevArrearMode==='individual'?'selected':''}>अलग-अलग</option><option value="combined" ${c.prevArrearMode==='combined'?'selected':''}>संयुक्त</option><option value="off" ${c.prevArrearMode==='off'?'selected':''}>बंद</option></select></div>` : ''}
@@ -754,10 +755,11 @@
       AE.applyCssVarsForConfig(c);
       document.getElementById('b-page-style').textContent = `@page { size: ${c.paper} ${c.orientation}; margin: ${c.topCm}cm ${c.rightCm}cm ${c.bottomCm}cm ${c.leftCm}cm; }`;
       document.getElementById('arr-preview').innerHTML = AE.buildFormatSheetsHtml(activeFormat, getCtx(activeFormat));
+      AE.applyExactA4AutoFit('#arr-preview', c);
       AE.fitViewport('#arr-preview');
     }
 
-    function nativePrint() { AE.fitViewport('#arr-preview', true); window.print(); setTimeout(() => AE.fitViewport('#arr-preview'), 800); }
+    function nativePrint() { AE.prepareForNativePrint('#arr-preview', getCfg()); window.print(); setTimeout(() => AE.restoreAfterNativePrint('#arr-preview'), 1000); }
     async function exportPdf(action) {
       if (!window.html2canvas || !window.PDFLib) { alert('PDF लाइब्रेरी लोड हो रही है।'); return; }
       const btn = document.getElementById(action === 'share' ? 'btn-share-pdf' : 'btn-dl-pdf');
@@ -766,7 +768,7 @@
         document.body.classList.add('pdf-capturing'); AE.fitViewport('#arr-preview', true);
         await new Promise(r => setTimeout(r, 60));
         const pdfDoc = await PDFLib.PDFDocument.create();
-        await AE.appendDomSheetsToPdfDoc(pdfDoc, Array.from(document.querySelectorAll('#arr-preview .pdf-sheet')));
+        await AE.appendDomSheetsToPdfDoc(pdfDoc, Array.from(document.querySelectorAll('#arr-preview .pdf-sheet')), getCfg);
         const bytes = await pdfDoc.save();
         document.body.classList.remove('pdf-capturing'); AE.fitViewport('#arr-preview');
         let fn = (document.getElementById('auto-pdf-filename').value || 'Arrear').trim();
@@ -804,7 +806,7 @@
           const sh = Array.from(stage.querySelectorAll('.pdf-sheet'));
           sh.forEach(s => AE.applyCssVarsForConfig(getCfg(fk), s));
           await new Promise(r => setTimeout(r, 60));
-          await AE.appendDomSheetsToPdfDoc(merged, sh);
+          await AE.appendDomSheetsToPdfDoc(merged, sh, getCfg);
         }
         stage.innerHTML = '';
         for (const pi of selP) {

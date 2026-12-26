@@ -37,7 +37,7 @@
       --z-sig-w: 700;
     }
 
-    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm) !important; width: 297mm; min-height: 210mm; }
+    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm); width: 297mm; min-height: 210mm; }
     .pdf-sheet.portrait { width: 210mm; min-height: 297mm; }
     .pdf-sheet.paper-letter { width: 279.4mm; min-height: 215.9mm; }
     .pdf-sheet.portrait.paper-letter { width: 215.9mm; min-height: 279.4mm; }
@@ -176,6 +176,7 @@
 
     @media print {
       .tap-style-bar, .right-guide, .bottom-guide, .share-bar { display: none !important; }
+      .pdf-sheet, .pdf-sheet.portrait, .pdf-sheet.paper-letter { width: 100% !important; max-width: 100% !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
       .style-zone, .style-zone.zone-selected { outline: none !important; background: transparent !important; }
       .amt-pct-wrap.pct-screen-only { justify-content: center !important; padding: 0 2px !important; }
       .amt-pct-wrap.pct-screen-only .pct-tag { display: none !important; }
@@ -1238,6 +1239,9 @@
 
       document.getElementById('arr-controls').innerHTML = `
         ${isAbstract ? `<button class="btn btn-exc btn-sm" onclick="exportAbstractExcel()">📊 गोश्वारा Excel</button>` : ''}
+        <div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;" title="ऑन रखने पर शीट की ऊँचाई ऑटो-फ़िट होगी और पूरा A4 चौड़ाई में 1 ही पेज पर प्रिंट होगा">
+          <label style="display:flex; align-items:center; gap:4px; cursor:pointer; color:#065f46; font-weight:700;"><input type="checkbox" ${c.autoFitOnePage !== false ? 'checked' : ''} onchange="setCfg('autoFitOnePage', this.checked)" /> 🎯 ऑटो 1-पेज फ़िट</label>
+        </div>
         <div class="ctrl-group" style="background:#eff6ff; border-color:#93c5fd;">
           <span>पेज:</span>
           <select onchange="setCfg('orientation', this.value)">
@@ -1312,6 +1316,7 @@
       document.getElementById('arr-page-style').textContent = `@page { size: ${c.paper} ${c.orientation}; margin: ${c.topCm}cm ${c.rightCm}cm ${c.bottomCm}cm ${c.leftCm}cm; }`;
       document.getElementById('arr-preview').innerHTML = AE.buildFormatSheetsHtml(activeFormat, getRenderCtx(activeFormat));
       highlightSelectedZone();
+      AE.applyExactA4AutoFit('#arr-preview', c);
       MBHS.fitSheetsToViewport('#arr-preview');
     }
 
@@ -1381,9 +1386,9 @@
       const origTitle = document.title;
       document.title = getDesiredFilename().replace(/\.pdf$/i, '');
       closeTapStyleBar();
-      MBHS.fitSheetsToViewport('#arr-preview', true);
+      AE.prepareForNativePrint('#arr-preview', getCfg());
       window.print();
-      setTimeout(() => { document.title = origTitle; MBHS.fitSheetsToViewport('#arr-preview'); }, 1200);
+      setTimeout(() => { document.title = origTitle; AE.restoreAfterNativePrint('#arr-preview'); }, 1200);
     }
     async function exportCurrentPdf(action) {
       if (!window.html2canvas || !window.PDFLib) { alert('PDF लाइब्रेरी लोड हो रही है, 2 सेकंड बाद पुनः क्लिक करें।'); return; }
@@ -1396,7 +1401,7 @@
         MBHS.fitSheetsToViewport('#arr-preview', true);
         await new Promise(r => setTimeout(r, 70));
         const pdfDoc = await PDFLib.PDFDocument.create();
-        await AE.appendDomSheetsToPdfDoc(pdfDoc, Array.from(document.querySelectorAll('#arr-preview .pdf-sheet')));
+        await AE.appendDomSheetsToPdfDoc(pdfDoc, Array.from(document.querySelectorAll('#arr-preview .pdf-sheet')), getCfg);
         const bytes = await pdfDoc.save();
         document.body.classList.remove('pdf-capturing');
         MBHS.fitSheetsToViewport('#arr-preview');
@@ -1453,7 +1458,7 @@
           const sheets = Array.from(stage.querySelectorAll('.pdf-sheet'));
           sheets.forEach(sh => AE.applyCssVarsForConfig(getCfg(fk), sh));
           await new Promise(r => setTimeout(r, 70));
-          await AE.appendDomSheetsToPdfDoc(mergedPdf, sheets);
+          await AE.appendDomSheetsToPdfDoc(mergedPdf, sheets, getCfg);
         }
         stage.innerHTML = '';
         const t = getSelectedTeacher();

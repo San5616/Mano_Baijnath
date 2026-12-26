@@ -24,7 +24,7 @@
       --pdf-notes-top: 7px;
     }
     .pdf-sheet {
-      padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm) !important;
+      padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm);
     }
     .right-guide {
       position: absolute; top: 0; bottom: 0; right: 0; width: var(--pdf-right-cm);
@@ -44,6 +44,7 @@
     .bottom-guide span { font-size: 0.62rem; font-weight: 700; color: #b45309; }
     @media print {
       .right-guide, .bottom-guide { display: none !important; }
+      .pdf-sheet, .pdf-sheet.paper-letter { width: 100% !important; max-width: 100% !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
     }
     .subtabs {
       display: flex;
