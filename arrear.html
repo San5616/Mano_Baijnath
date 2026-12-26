@@ -406,6 +406,21 @@
   <!-- OFFSCREEN STAGE FOR ALL-IN-ONE MERGE -->
   <div id="aio-render-stage"></div>
 
+  <!-- V11.4: ADMIN-ONLY COLUMN WIDTH, ALIGNMENT & SPACING TUNER MODAL -->
+  <div class="modal-backdrop no-print" id="col-tuner-modal" onclick="if(event.target===this) closeColTunerModal()">
+    <div class="modal modal-sm" style="max-width:540px;">
+      <div class="modal-hdr">
+        <h3>🎛️ कॉलम चौड़ाई, अलाइनमेंट एवं गैप (Admin)</h3>
+        <button class="btn btn-light btn-sm" onclick="closeColTunerModal()">✕ बंद करें</button>
+      </div>
+      <div id="col-tuner-body" style="max-height:70vh; overflow-y:auto;"></div>
+      <div class="modal-footer">
+        <button class="btn btn-warn btn-sm" onclick="resetFormatColsAndSpacing()">↺ डिफ़ॉल्ट रीसेट</button>
+        <button class="btn btn-primary btn-sm" onclick="closeColTunerModal()">✅ हो गया (क्लाउड सेव)</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MISSING DATA SMART AUDIT MODAL -->
   <div class="modal-backdrop no-print" id="missing-data-modal" onclick="if(event.target===this) closeMissingModal()">
     <div class="modal modal-sm">
@@ -494,6 +509,7 @@
       if (e.key === 'Escape') {
         if (document.getElementById('pdf-viewer-modal').classList.contains('open')) closePdfViewer();
         else if (document.getElementById('aio-modal').classList.contains('open')) closeAllInOneModal();
+        else if (document.getElementById('col-tuner-modal').classList.contains('open')) closeColTunerModal();
         else if (document.getElementById('missing-data-modal').classList.contains('open')) closeMissingModal();
         else if (selectedZone) closeTapStyleBar();
       }
@@ -1187,8 +1203,10 @@
       if (!selectedZone || !ZONE_INFO[selectedZone]) { bar.classList.add('hidden'); return; }
       const info = ZONE_INFO[selectedZone], c = getCfg(), curSize = Number(c[info.sizeKey] ?? 9);
       let extraHtml = '';
-      if (info.extra === 'metaPad') extraHtml = `<div class="ts-grp"><span>साइड गैप:</span><button onclick="adjP('metaPadPx',-4,0,60)">−</button><span>${c.metaPadPx}px</span><button onclick="adjP('metaPadPx',4,0,60)">+</button></div>`;
-      else if (info.extra === 'tdGap') extraHtml = `<div class="ts-grp"><span>रो ऊँचाई:</span><button onclick="adjP('rowHeight',-2,14,44)">−</button><span>${c.rowHeight}px</span><button onclick="adjP('rowHeight',2,14,44)">+</button></div><div class="ts-grp"><span>% गैप:</span><button onclick="adjP('pctGapPx',-2,2,26)">−</button><span>${c.pctGapPx}px</span><button onclick="adjP('pctGapPx',2,2,26)">+</button></div>`;
+      const hasColTuner = !!AE.FORMAT_COL_DEFS[activeFormat];
+      if (info.extra === 'metaPad') extraHtml = `<div class="ts-grp"><span>साइड:</span><button onclick="adjP('metaPadPx',-4,0,60)">−</button><span>${c.metaPadPx}px</span><button onclick="adjP('metaPadPx',4,0,60)">+</button></div><div class="ts-grp"><span>ID गैप:</span><button onclick="adjP('metaItemGapPx',-6,8,140)">−</button><span>${c.metaItemGapPx ?? 38}px</span><button onclick="adjP('metaItemGapPx',6,8,140)">+</button></div><div class="ts-grp"><span>लाइन गैप:</span><button onclick="adjP('metaLineHeight',-0.1,1.15,2.6)">−</button><span>${Number(c.metaLineHeight ?? 1.65).toFixed(2)}</span><button onclick="adjP('metaLineHeight',0.1,1.15,2.6)">+</button></div><div class="ts-grp"><span>नीचे:</span><button onclick="adjP('metaBottomGapPx',-2,2,40)">−</button><span>${c.metaBottomGapPx ?? 10}px</span><button onclick="adjP('metaBottomGapPx',2,2,40)">+</button></div>`;
+      else if (info.extra === 'tdGap') extraHtml = `<div class="ts-grp"><span>रो ऊँचाई:</span><button onclick="adjP('rowHeight',-2,14,44)">−</button><span>${c.rowHeight}px</span><button onclick="adjP('rowHeight',2,14,44)">+</button></div><div class="ts-grp"><span>% गैप:</span><button onclick="adjP('pctGapPx',-2,2,44)">−</button><span>${c.pctGapPx}px</span><button onclick="adjP('pctGapPx',2,2,44)">+</button></div>${hasColTuner ? `<button onclick="openColTunerModal()" style="background:#1d4ed8;">🎛️ कॉलम चौड़ाई / अलाइन</button>` : ''}`;
+      else if (selectedZone === 'th' && hasColTuner) extraHtml = `<button onclick="openColTunerModal()" style="background:#1d4ed8;">🎛️ कॉलम चौड़ाई / अलाइन</button>`;
       else if (info.extra === 'sigGap') {
         const hp = c.hmNamePos || 'hide';
         extraHtml = `<div class="ts-grp"><span>ऊपर गैप:</span><button onclick="adjP('sigGapPx',-6,8,120)">−</button><span>${c.sigGapPx}px</span><button onclick="adjP('sigGapPx',6,8,120)">+</button></div><div class="ts-grp"><span>प्र०अ० नाम:</span><button class="${hp === 'hide' ? 'active' : ''}" onclick="setCfg('hmNamePos','hide')">नहीं</button><button class="${hp === 'above' ? 'active' : ''}" onclick="setCfg('hmNamePos','above')">ऊपर</button><button class="${hp === 'below' ? 'active' : ''}" onclick="setCfg('hmNamePos','below')">नीचे</button></div>`;
@@ -1204,8 +1222,86 @@
       saveFmtStore(); renderControls(); renderPrintPreview(); renderTapStyleBar();
       MBHS.showToast('↺ इस फ़ॉर्मेट की स्टाइल डिफ़ॉल्ट पर रीसेट हो गई');
     }
-    function setCfg(k, val) { getCfg()[k] = val; saveFmtStore(); renderControls(); renderPrintPreview(); if (selectedZone) renderTapStyleBar(); }
-    function adjP(k, d, min, max) { const c = getCfg(); c[k] = Math.min(max, Math.max(min, Math.round(((Number(c[k]) || 0) + d) * 10) / 10)); saveFmtStore(); renderControls(); renderPrintPreview(); if (selectedZone) renderTapStyleBar(); }
+    function setCfg(k, val) { getCfg()[k] = val; saveFmtStore(); renderControls(); renderPrintPreview(); if (selectedZone) renderTapStyleBar(); if (document.getElementById('col-tuner-modal')?.classList.contains('open')) renderColTunerBody(); }
+    function adjP(k, d, min, max) { const c = getCfg(); const base = (c[k] !== undefined && c[k] !== null) ? Number(c[k]) : (AE.BASE_FMT_DEFAULTS[k] ?? 0); c[k] = Math.min(max, Math.max(min, Math.round((base + d) * 100) / 100)); saveFmtStore(); renderControls(); renderPrintPreview(); if (selectedZone) renderTapStyleBar(); if (document.getElementById('col-tuner-modal')?.classList.contains('open')) renderColTunerBody(); }
+
+    /* ===== V11.4: ADMIN-ONLY COLUMN WIDTH, ALIGNMENT & SPACING TUNER ===== */
+    function openColTunerModal() {
+      if (!AE.FORMAT_COL_DEFS[activeFormat]) { MBHS.showToast('इस फ़ॉर्मेट में कॉलम ट्यूनर उपलब्ध नहीं है'); return; }
+      renderColTunerBody();
+      document.getElementById('col-tuner-modal').classList.add('open');
+    }
+    function closeColTunerModal() {
+      document.getElementById('col-tuner-modal').classList.remove('open');
+    }
+    function renderColTunerBody() {
+      const c = getCfg();
+      const res = AE.getResolvedCols(activeFormat, c);
+      const hasPct = ['vihit_da', 'vihit_hra', 'vihit_both', 'register'].includes(activeFormat);
+      const spacingHtml = `
+        <div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:9px; padding:9px 10px; margin-bottom:10px;">
+          <div style="font-size:0.78rem; font-weight:800; color:#1e3a8a; margin-bottom:7px;">📏 हेडर, ID एवं @% स्पेसिंग (केवल Admin — यूज़र्स को ऑटो लागू होगा)</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <div class="ctrl-group"><span>ID गैप (Horizontal):</span><button class="btn btn-light btn-xs" onclick="adjP('metaItemGapPx',-6,8,140)">−</button><span class="ctrl-val">${c.metaItemGapPx ?? 38}px</span><button class="btn btn-light btn-xs" onclick="adjP('metaItemGapPx',6,8,140)">+</button></div>
+            <div class="ctrl-group"><span>लाइन गैप (Vertical):</span><button class="btn btn-light btn-xs" onclick="adjP('metaLineHeight',-0.1,1.15,2.6)">−</button><span class="ctrl-val">${Number(c.metaLineHeight ?? 1.65).toFixed(2)}</span><button class="btn btn-light btn-xs" onclick="adjP('metaLineHeight',0.1,1.15,2.6)">+</button></div>
+            <div class="ctrl-group"><span>हेडर-टेबल गैप:</span><button class="btn btn-light btn-xs" onclick="adjP('metaBottomGapPx',-2,2,40)">−</button><span class="ctrl-val">${c.metaBottomGapPx ?? 10}px</span><button class="btn btn-light btn-xs" onclick="adjP('metaBottomGapPx',2,2,40)">+</button></div>
+            ${hasPct ? `<div class="ctrl-group"><span>राशि व @% गैप:</span><button class="btn btn-light btn-xs" onclick="adjP('pctGapPx',-2,2,44)">−</button><span class="ctrl-val">${c.pctGapPx}px</span><button class="btn btn-light btn-xs" onclick="adjP('pctGapPx',2,2,44)">+</button></div>` : ''}
+          </div>
+        </div>`;
+      const colsHtml = `
+        <div style="font-size:0.78rem; font-weight:800; color:#0f172a; margin-bottom:6px;">📊 हर कॉलम की चौड़ाई (%) और अलाइनमेंट (बायाँ / सेंटर / दायाँ):</div>
+        ${res.defs.map((d, i) => `
+          <div class="col-tuner-row">
+            <span class="col-tuner-name">${i + 1}. ${AE.esc(d.label)}</span>
+            <div class="col-tuner-ctrls">
+              <button class="btn btn-light btn-xs" onclick="adjustColWidth(${i}, -2)">−</button>
+              <span style="min-width:42px; text-align:center; font-weight:800; color:#1e40af;">${Math.round(res.widths[i])}%</span>
+              <button class="btn btn-light btn-xs" onclick="adjustColWidth(${i}, 2)">+</button>
+              <div class="align-seg">
+                <button class="${res.aligns[i]==='left'?'active':''}" onclick="setColAlign(${i},'left')" title="बायाँ (Left)">⬅️</button>
+                <button class="${res.aligns[i]==='center'?'active':''}" onclick="setColAlign(${i},'center')" title="सेंटर (Center)">↔️</button>
+                <button class="${res.aligns[i]==='right'?'active':''}" onclick="setColAlign(${i},'right')" title="दायाँ (Right)">➡️</button>
+              </div>
+            </div>
+          </div>`).join('')}`;
+      document.getElementById('col-tuner-body').innerHTML = spacingHtml + colsHtml;
+    }
+    function adjustColWidth(idx, delta) {
+      const c = getCfg();
+      const res = AE.getResolvedCols(activeFormat, c);
+      if (!res.defs.length) return;
+      const wArr = res.widths.slice();
+      wArr[idx] = Math.min(48, Math.max(5, Math.round((wArr[idx] + delta) * 10) / 10));
+      c.colWidths = wArr;
+      saveFmtStore();
+      renderPrintPreview();
+      renderColTunerBody();
+    }
+    function setColAlign(idx, align) {
+      const c = getCfg();
+      const res = AE.getResolvedCols(activeFormat, c);
+      if (!res.defs.length) return;
+      const aArr = res.aligns.slice();
+      aArr[idx] = align;
+      c.colAligns = aArr;
+      saveFmtStore();
+      renderPrintPreview();
+      renderColTunerBody();
+    }
+    function resetFormatColsAndSpacing() {
+      const c = getCfg();
+      c.colWidths = null;
+      c.colAligns = null;
+      c.metaLineHeight = AE.BASE_FMT_DEFAULTS.metaLineHeight;
+      c.metaItemGapPx = AE.BASE_FMT_DEFAULTS.metaItemGapPx;
+      c.metaBottomGapPx = AE.BASE_FMT_DEFAULTS.metaBottomGapPx;
+      c.pctGapPx = activeFormat === 'register' ? 10 : AE.BASE_FMT_DEFAULTS.pctGapPx;
+      saveFmtStore();
+      renderControls();
+      renderPrintPreview();
+      renderColTunerBody();
+      MBHS.showToast('↺ कॉलम चौड़ाई, अलाइनमेंट व गैप डिफ़ॉल्ट पर रीसेट हो गए');
+    }
 
     function switchFormat(fmt) {
       activeFormat = fmt; manualFilenameEdited = false;
@@ -1235,6 +1331,8 @@
       const hasTableRpp = ['vihit_da', 'vihit_hra', 'hra_order', 'vihit_both', 'register'].includes(activeFormat);
       const curT = getSelectedTeacher(); const isBpscCur = String(curT.pdfTarget || '').toUpperCase() === 'BPSC';
       const hasPrevDa = !isHraOnly, isFull29 = activeFormat === 'full29', hasSigToggles = !isShapath;
+      const hasVihitMetaIds = ['vihit_da', 'vihit_hra', 'vihit_both', 'register'].includes(activeFormat);
+      const hasColTunerBtn = !!AE.FORMAT_COL_DEFS[activeFormat];
       const presets = (MBHS.state.settings.arrearLayoutPresets || []).filter(p => !p.fmtKey || p.fmtKey === activeFormat);
 
       document.getElementById('arr-controls').innerHTML = `
@@ -1273,13 +1371,15 @@
         <div class="ctrl-group"><span>फ़ॉन्ट:</span><button class="btn btn-light btn-sm" onclick="adjP('fontSize',-0.5,6,14)">A-</button><span class="ctrl-val">${c.fontSize}pt</span><button class="btn btn-light btn-sm" onclick="adjP('fontSize',0.5,6,14)">A+</button></div>
         <div class="ctrl-group"><span>नाम/ID:</span><button class="btn btn-light btn-sm" onclick="adjP('metaSize',-0.5,6.5,16)">M-</button><span class="ctrl-val">${c.metaSize}pt</span><button class="btn btn-light btn-sm" onclick="adjP('metaSize',0.5,6.5,16)">M+</button></div>
         <div class="ctrl-group"><span>ऊँचाई:</span><button class="btn btn-light btn-sm" onclick="adjP('rowHeight',-2,14,44)">↕-</button><span class="ctrl-val">${c.rowHeight}px</span><button class="btn btn-light btn-sm" onclick="adjP('rowHeight',2,14,44)">↕+</button></div>
-        ${hasSidePct ? `<div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;"><span>@%:</span><select onchange="setCfg('pctMode', this.value)"><option value="both" ${c.pctMode === 'both' ? 'selected' : ''}>प्रिंट सहित</option><option value="screen" ${c.pctMode === 'screen' ? 'selected' : ''}>केवल स्क्रीन</option><option value="none" ${c.pctMode === 'none' ? 'selected' : ''}>छिपाएँ</option></select><button class="btn btn-light btn-sm" onclick="adjP('pctGapPx',-2,2,26)">G-</button><button class="btn btn-light btn-sm" onclick="adjP('pctGapPx',2,2,26)">G+</button></div>` : ''}
+        ${hasSidePct ? `<div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;"><span>@%:</span><select onchange="setCfg('pctMode', this.value)"><option value="both" ${c.pctMode === 'both' ? 'selected' : ''}>प्रिंट सहित</option><option value="screen" ${c.pctMode === 'screen' ? 'selected' : ''}>केवल स्क्रीन</option><option value="none" ${c.pctMode === 'none' ? 'selected' : ''}>छिपाएँ</option></select><button class="btn btn-light btn-sm" onclick="adjP('pctGapPx',-2,2,44)">G-</button><span class="ctrl-val" style="min-width:28px;">${c.pctGapPx}</span><button class="btn btn-light btn-sm" onclick="adjP('pctGapPx',2,2,44)">G+</button></div>` : ''}
         ${hasOnlyDiff ? `<div class="ctrl-group"><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.onlyDiffRows ? 'checked' : ''} onchange="setCfg('onlyDiffRows', this.checked)" /> केवल अंतर</label></div>` : ''}
         ${hasTableRpp ? `<div class="ctrl-group"><span>रो/पेज:</span><select onchange="setCfg('rowsPerPage', Number(this.value))"><option value="999" ${(Number(c.rowsPerPage)||999)>=999?'selected':''}>सभी (1 पेज)</option><option value="10" ${c.rowsPerPage===10?'selected':''}>10 रो</option><option value="12" ${c.rowsPerPage===12?'selected':''}>12 रो</option><option value="14" ${c.rowsPerPage===14?'selected':''}>14 रो</option><option value="15" ${c.rowsPerPage===15?'selected':''}>15 रो</option><option value="16" ${c.rowsPerPage===16?'selected':''}>16 रो</option><option value="20" ${c.rowsPerPage===20?'selected':''}>20 रो</option></select></div>` : ''}
-        ${isHraOrder ? `<div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;"><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.showRemarkCol ? 'checked' : ''} onchange="setCfg('showRemarkCol', this.checked)" /> अभियुक्ति</label><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.showHraEmpId ? 'checked' : ''} onchange="setCfg('showHraEmpId', this.checked)" /> Emp ID</label><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.showHraEsksId ? 'checked' : ''} onchange="setCfg('showHraEsksId', this.checked)" /> ESKS ID</label></div>` : ''}
-        ${isVihitPdf ? `<div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;"><select onchange="setCfg('vihitPdfMode', this.value)"><option value="auto" ${c.vihitPdfMode === 'auto' ? 'selected' : ''}>ऑटो स्लैब</option><option value="fixed2526" ${c.vihitPdfMode === 'fixed2526' ? 'selected' : ''}>हूबहू PDF</option></select></div><div class="ctrl-group"><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.showSchoolLine ? 'checked' : ''} onchange="setCfg('showSchoolLine', this.checked)" /> 3. विद्यालय</label></div>${c.vihitPdfMode === 'auto' ? `<div class="ctrl-group"><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.vihitPdfOnlyDiff ? 'checked' : ''} onchange="setCfg('vihitPdfOnlyDiff', this.checked)" /> केवल DA अंतर</label></div>` : ''}` : ''}
+        ${hasVihitMetaIds ? `<div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;" title="हेडर में कौन-कौन से ID दिखाने हैं चुनें"><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showMetaPran !== false ? 'checked' : ''} onchange="setCfg('showMetaPran', this.checked)" /> PRAN</label><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showMetaEsks !== false ? 'checked' : ''} onchange="setCfg('showMetaEsks', this.checked)" /> ESKS ID</label><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showMetaEmpId !== false ? 'checked' : ''} onchange="setCfg('showMetaEmpId', this.checked)" /> Emp ID</label>${activeFormat !== 'register' ? `<label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showSchoolLine !== false ? 'checked' : ''} onchange="setCfg('showSchoolLine', this.checked)" /> विद्यालय</label>` : ''}</div>` : ''}
+        ${isHraOrder ? `<div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;"><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.showRemarkCol ? 'checked' : ''} onchange="setCfg('showRemarkCol', this.checked)" /> अभियुक्ति</label><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.showMetaPran !== false ? 'checked' : ''} onchange="setCfg('showMetaPran', this.checked)" /> PRAN</label><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.showHraEmpId ? 'checked' : ''} onchange="setCfg('showHraEmpId', this.checked)" /> Emp ID</label><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.showHraEsksId ? 'checked' : ''} onchange="setCfg('showHraEsksId', this.checked)" /> ESKS ID</label></div>` : ''}
+        ${isVihitPdf ? `<div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;"><select onchange="setCfg('vihitPdfMode', this.value)"><option value="auto" ${c.vihitPdfMode === 'auto' ? 'selected' : ''}>ऑटो स्लैब</option><option value="fixed2526" ${c.vihitPdfMode === 'fixed2526' ? 'selected' : ''}>हूबहू PDF</option></select></div><div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;"><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showMetaPran !== false ? 'checked' : ''} onchange="setCfg('showMetaPran', this.checked)" /> PRAN</label><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showMetaEsks === true ? 'checked' : ''} onchange="setCfg('showMetaEsks', this.checked)" /> ESKS ID</label><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showMetaEmpId === true ? 'checked' : ''} onchange="setCfg('showMetaEmpId', this.checked)" /> Emp ID</label><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showSchoolLine !== false ? 'checked' : ''} onchange="setCfg('showSchoolLine', this.checked)" /> विद्यालय</label></div>${c.vihitPdfMode === 'auto' ? `<div class="ctrl-group"><label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${c.vihitPdfOnlyDiff ? 'checked' : ''} onchange="setCfg('vihitPdfOnlyDiff', this.checked)" /> केवल DA अंतर</label></div>` : ''}` : ''}
         ${isFull29 ? `<div class="ctrl-group"><span>रो/पेज:</span><select onchange="setCfg('rowsPerPage29', Number(this.value))"><option value="12" ${c.rowsPerPage29 === 12 ? 'selected' : ''}>12 (2 पेज)</option><option value="14" ${c.rowsPerPage29 === 14 ? 'selected' : ''}>14</option><option value="16" ${c.rowsPerPage29 === 16 ? 'selected' : ''}>16</option><option value="999" ${c.rowsPerPage29 >= 999 ? 'selected' : ''}>सभी (1 पेज)</option></select></div><div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;"><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showFull29Esks ? 'checked' : ''} onchange="setCfg('showFull29Esks', this.checked)" /> ESKS ID</label><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showDojService ? 'checked' : ''} onchange="setCfg('showDojService', this.checked)" /> DOJ Service</label>${!isBpscCur ? `<label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showDojExcl ? 'checked' : ''} onchange="setCfg('showDojExcl', this.checked)" /> DOJ Exclusive</label>` : ''}<label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showDojSchool ? 'checked' : ''} onchange="setCfg('showDojSchool', this.checked)" /> DOJ School</label></div>` : ''}
         ${hasSigToggles ? `<div class="ctrl-group" style="background:#ecfdf5; border-color:#6ee7b7;"><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showTeacherSig ? 'checked' : ''} onchange="setCfg('showTeacherSig', this.checked)" /> शिक्षक</label><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showBeoSig ? 'checked' : ''} onchange="setCfg('showBeoSig', this.checked)" /> BEO</label><label style="display:flex; align-items:center; gap:3px; cursor:pointer;"><input type="checkbox" ${c.showHmSig ? 'checked' : ''} onchange="setCfg('showHmSig', this.checked)" /> प्र०अ०</label>${c.showHmSig ? `<select onchange="setCfg('hmNamePos', this.value)"><option value="hide" ${(!c.hmNamePos || c.hmNamePos === 'hide') ? 'selected' : ''}>नाम: नहीं</option><option value="below" ${c.hmNamePos === 'below' ? 'selected' : ''}>नाम: नीचे</option><option value="above" ${c.hmNamePos === 'above' ? 'selected' : ''}>नाम: ऊपर</option></select>` : ''}<button class="btn btn-light btn-sm" onclick="adjP('sigGapPx',-6,8,120)">S-</button><button class="btn btn-light btn-sm" onclick="adjP('sigGapPx',6,8,120)">S+</button></div>` : ''}
+        ${hasColTunerBtn ? `<button class="btn btn-primary btn-sm" onclick="openColTunerModal()" title="हर कॉलम की चौड़ाई, सेंटर/लेफ्ट अलाइनमेंट और हेडर/ID गैप सेट करें">🎛️ कॉलम चौड़ाई / अलाइन / गैप</button>` : ''}
         <div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;">
           <select onchange="applyLayoutPreset(this.value); this.value='';"><option value="">🔖 लेआउट प्रीसेट (${presets.length})</option>${presets.map(p => `<option value="${AE.esc(p.id)}">${AE.esc(p.name)}</option>`).join('')}</select>
           <button class="btn btn-purple btn-xs" onclick="saveLayoutPreset()">💾</button>

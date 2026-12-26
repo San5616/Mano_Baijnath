@@ -630,7 +630,13 @@
         </div>
         <div id="teacher-self-panel" class="hidden" style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:12px;">
           <div id="self-updates-queue" style="margin-bottom:12px;"></div>
-          <div style="font-size:0.8rem; font-weight:800; color:#065f46; margin-bottom:6px;">🔐 शिक्षक सेल्फ-लॉगिन PIN एवं एक्सेस सूची (डिफ़ॉल्ट: PRAN/ESKS/Mobile के अंतिम 4 अंक → पहले लॉगिन पर बदलाव अनिवार्य):</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <span style="font-size:0.8rem; font-weight:800; color:#065f46;">🔐 शिक्षक सेल्फ-लॉगिन PIN एवं WhatsApp शेयर सूची:</span>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="badge badge-green" id="self-wa-sent-badge">📲 भेजा गया: 0/0</span>
+              <button type="button" class="btn btn-light btn-xs master-only-btn" onclick="resetWaSentTracker()" title="भेजे गए टिक रीसेट करें">↺ ट्रैकर रीसेट</button>
+            </div>
+          </div>
           <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
             <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
               <thead>
@@ -1154,7 +1160,11 @@ service cloud.firestore {
         }
       }
 
-      // 2. Per-Teacher Self-Login PIN & Access Table
+      // 2. Per-Teacher Self-Login PIN & Access Table + WhatsApp Sent Tracker
+      const waSent = (MBHS.state.settings && MBHS.state.settings.waSentLog) || {};
+      const sentCnt = activeT.filter(t => !!waSent[t.id]).length;
+      const sentBadge = document.getElementById('self-wa-sent-badge');
+      if (sentBadge) sentBadge.textContent = `📲 भेजा गया: ${sentCnt}/${activeT.length}`;
       const tb = document.getElementById('self-teachers-tbody');
       if (tb) {
         tb.innerHTML = activeT.map(t => {
@@ -1162,14 +1172,17 @@ service cloud.firestore {
           const defObj = MBHS.getDefaultTeacherPin(t);
           const status = !sd ? '<span class="badge badge-warn">सिंक नहीं</span>' : (sd.pinChanged ? '<span class="badge badge-green">कस्टम PIN सेट</span>' : `<span class="badge badge-blue">डिफ़ॉल्ट (${MBHS.esc(defObj.hint)})</span>`);
           const en = sd ? (sd.enabled !== false) : true;
+          const sentTs = waSent[t.id];
+          const sentTitle = sentTs ? `भेजा गया: ${new Date(sentTs).toLocaleString('hi-IN', { dateStyle: 'short', timeStyle: 'short' })}` : 'WhatsApp / SMS से लिंक भेजें';
+          const sentChip = sentTs ? `<span class="badge badge-green" style="margin-left:4px;" title="${MBHS.esc(sentTitle)}">✅ भेजा</span>` : '';
           return `
             <tr>
-              <td style="padding:6px; border-bottom:1px solid #e2e8f0; font-weight:700;">${MBHS.esc(t.name)}</td>
+              <td style="padding:6px; border-bottom:1px solid #e2e8f0; font-weight:700;">${MBHS.esc(t.name)}${sentChip}</td>
               <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${MBHS.esc(t.mobile || '—')} / ${MBHS.esc(t.teacherId || '—')}</td>
               <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${status}</td>
               <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${en ? '🟢 चालू' : '🔴 बंद'}</td>
               <td style="padding:6px; border-bottom:1px solid #e2e8f0; display:flex; gap:4px; flex-wrap:wrap;">
-                ${MBHS.isMasterAdmin() ? `<button class="btn btn-exc btn-xs" style="background:#16a34a;" onclick="adminShareTeacherWA('${MBHS.esc(t.id)}')" title="WhatsApp पर लिंक भेजें">📲 WA</button><button class="btn btn-light btn-xs" onclick="adminResetTeacherPin('${MBHS.esc(t.id)}')">🔄 PIN रीसेट</button><button class="btn btn-light btn-xs" onclick="adminToggleTeacherSelf('${MBHS.esc(t.id)}', ${!en})">${en ? '🚫 बंद' : '✅ चालू'}</button>` : '—'}
+                ${MBHS.isMasterAdmin() ? `<button class="btn btn-exc btn-xs" style="background:${sentTs ? '#059669' : '#16a34a'};" onclick="adminShareTeacherWA('${MBHS.esc(t.id)}')" title="${MBHS.esc(sentTitle)}">📲 ${sentTs ? 'WA ✓' : 'WA'}</button><button class="btn btn-light btn-xs" onclick="adminShareTeacherWA('${MBHS.esc(t.id)}', true)" title="मैसेज प्रीव्यू और ऐप चॉइस खोलें">⚙️</button><button class="btn btn-light btn-xs" onclick="adminResetTeacherPin('${MBHS.esc(t.id)}')">🔄 PIN रीसेट</button><button class="btn btn-light btn-xs" onclick="adminToggleTeacherSelf('${MBHS.esc(t.id)}', ${!en})">${en ? '🚫 बंद' : '✅ चालू'}</button>` : '—'}
               </td>
             </tr>`;
         }).join('');
@@ -1224,9 +1237,17 @@ service cloud.firestore {
       MBHS.showToast('✕ पेंडिंग अपडेट हटा दिया गया');
     }
 
-    function adminShareTeacherWA(tid) {
+    function adminShareTeacherWA(tid, forceModal) {
       const t = MBHS.state.teachers.find(x => x.id === tid);
-      if (t) MBHS.shareTeacherWhatsApp(t);
+      if (t) MBHS.shareTeacherWhatsApp(t, !!forceModal);
+    }
+    function resetWaSentTracker() {
+      if (!MBHS.isMasterAdmin()) return;
+      if (!confirm('क्या आप सभी शिक्षकों के "✅ भेजा" ट्रैकर टिक रीसेट करना चाहते हैं?')) return;
+      MBHS.state.settings.waSentLog = {};
+      MBHS.saveAdminState(true);
+      renderTeacherSelfPanel();
+      MBHS.showToast('↺ WhatsApp ट्रैकर रीसेट हो गया');
     }
     function adminResetTeacherPin(tid) {
       const t = MBHS.state.teachers.find(x => x.id === tid);

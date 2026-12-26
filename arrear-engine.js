@@ -38,7 +38,15 @@
     sigSize: 8.8,
     sigGapPx: 30,
     rowHeight: 22,
-    pctGapPx: 6,
+    pctGapPx: 14,
+    metaLineHeight: 1.65,
+    metaItemGapPx: 38,
+    metaBottomGapPx: 10,
+    showMetaPran: true,
+    showMetaEsks: true,
+    showMetaEmpId: true,
+    colWidths: null,
+    colAligns: null,
     titleBold: true,
     metaBold: true,
     sumBold: true,
@@ -69,11 +77,11 @@
 
   const PER_FORMAT_OVERRIDES = {
     vihit_da:   { orientation: 'portrait',  fontSize: 9.0, thSize: 9.0, rowHeight: 24, prevArrearMode: 'off' },
-    vihit_pdf:  { orientation: 'landscape', fontSize: 9.5, thSize: 9.5, metaSize: 10.0, rowHeight: 26, showSchoolLine: true, prevArrearMode: 'off' },
+    vihit_pdf:  { orientation: 'landscape', fontSize: 9.5, thSize: 9.5, metaSize: 10.0, rowHeight: 26, showSchoolLine: true, showMetaEsks: false, showMetaEmpId: false, prevArrearMode: 'off' },
     vihit_hra:  { orientation: 'portrait',  fontSize: 9.0, thSize: 9.0, rowHeight: 24, deductNps: false, prevArrearMode: 'off' },
     hra_order:  { orientation: 'landscape', fontSize: 9.5, thSize: 9.0, metaSize: 10.5, rowHeight: 26, deductNps: false, showRemarkCol: true, prevArrearMode: 'off' },
     vihit_both: { orientation: 'landscape', fontSize: 8.5, thSize: 8.3, rowHeight: 23, prevArrearMode: 'off' },
-    register:   { orientation: 'landscape', fontSize: 8.5, thSize: 8.3, rowHeight: 22, pctGapPx: 6, prevArrearMode: 'individual' },
+    register:   { orientation: 'landscape', fontSize: 8.5, thSize: 8.3, rowHeight: 22, pctGapPx: 10, prevArrearMode: 'individual' },
     full29:     { orientation: 'landscape', fontSize: 8.5, thSize: 8.3, rowHeight: 21, prevArrearMode: 'individual', rowsPerPage29: 12 },
     shapath:    { orientation: 'portrait',  topCm: 4.0, leftCm: 1.5, rightCm: 1.2, fontSize: 9.5, headerSize: 13.0, prevArrearMode: 'individual' },
     abstract:   { orientation: 'landscape', fontSize: 8.5, thSize: 8.5, rowHeight: 24, prevArrearMode: 'individual' }
@@ -161,12 +169,17 @@
     const out = {};
     Object.keys(FORMAT_META).forEach(k => {
       // Cloud wins over local, local migrates into v11, defaults fill new keys!
-      out[k] = {
+      const m = {
         ...BASE_FMT_DEFAULTS,
         ...(PER_FORMAT_OVERRIDES[k] || {}),
         ...(localSaved[k] || {}),
         ...(cloud[k] || {})
       };
+      if (!m.v114DefaultsApplied) {
+        if (Number(m.pctGapPx) === 6) m.pctGapPx = (k === 'register' ? 10 : 14);
+        m.v114DefaultsApplied = true;
+      }
+      out[k] = m;
     });
     return out;
   }
@@ -697,10 +710,105 @@
   }
 
   /* ===== SHARED PRINT SHEET BUILDER (ALL 9 FORMATS + V11 LAYOUT UPGRADES) ===== */
-  function renderAmtPct(amt, pct, c) {
+  /* ===== V11.4: ADMIN-ADJUSTABLE COLUMN WIDTHS & PER-COLUMN ALIGNMENT SCHEMAS ===== */
+  const FORMAT_COL_DEFS = {
+    vihit_da: [
+      { label: 'माह का नाम', w: 17, align: 'left' },
+      { label: 'मूल वेतन', w: 12, align: 'center' },
+      { label: 'पूर्व प्राप्त DA', w: 23, align: 'center' },
+      { label: 'दावा DA राशि', w: 23, align: 'center' },
+      { label: 'अंतर राशि', w: 13, align: 'center' },
+      { label: 'अभियुक्ति', w: 12, align: 'center' }
+    ],
+    vihit_hra: [
+      { label: 'माह का नाम', w: 17, align: 'left' },
+      { label: 'मूल वेतन', w: 12, align: 'center' },
+      { label: 'पूर्व प्राप्त HRA', w: 23, align: 'center' },
+      { label: 'दावा HRA राशि', w: 23, align: 'center' },
+      { label: 'अंतर राशि', w: 13, align: 'center' },
+      { label: 'अभियुक्ति', w: 12, align: 'center' }
+    ],
+    vihit_pdf: [
+      { label: 'माह का नाम', w: 14, align: 'left' },
+      { label: 'मूल वेतन', w: 15, align: 'center' },
+      { label: 'पूर्व प्राप्त DA', w: 20, align: 'center' },
+      { label: 'दावा DA राशि', w: 20, align: 'center' },
+      { label: 'अंतर राशि', w: 15, align: 'center' },
+      { label: 'अभियुक्ति', w: 16, align: 'center' }
+    ],
+    hra_order: [
+      { label: 'माह का नाम', w: 13, align: 'left' },
+      { label: 'मूल वेतन', w: 10, align: 'center' },
+      { label: 'पूर्व प्राप्त HRA', w: 15, align: 'center' },
+      { label: 'दावा HRA राशि', w: 15, align: 'center' },
+      { label: 'अंतर राशि', w: 10, align: 'center' },
+      { label: 'स्वीकृत्यादेश सं.', w: 14, align: 'center' },
+      { label: 'प्रभावी तिथि', w: 12, align: 'center' },
+      { label: 'अभियुक्ति', w: 11, align: 'center', optionalRemark: true }
+    ],
+    vihit_both: [
+      { label: 'माह का नाम', w: 12, align: 'left' },
+      { label: 'मूल वेतन', w: 8, align: 'center' },
+      { label: 'प्राप्त DA', w: 10, align: 'center' },
+      { label: 'दावा DA', w: 10, align: 'center' },
+      { label: 'अंतर DA', w: 8, align: 'center' },
+      { label: 'प्राप्त HRA', w: 10, align: 'center' },
+      { label: 'दावा HRA', w: 10, align: 'center' },
+      { label: 'अंतर HRA', w: 8, align: 'center' },
+      { label: 'कुल अंतर', w: 12, align: 'center' },
+      { label: 'अभियुक्ति', w: 12, align: 'center' }
+    ],
+    register: [
+      { label: 'माह', w: 9, align: 'center' },
+      { label: 'प्राप्त मूल', w: 8, align: 'center' },
+      { label: 'प्राप्त DA', w: 11, align: 'center' },
+      { label: 'प्राप्त HRA', w: 11, align: 'center' },
+      { label: 'देय मूल', w: 8, align: 'center' },
+      { label: 'देय DA', w: 11, align: 'center' },
+      { label: 'देय HRA', w: 11, align: 'center' },
+      { label: 'अंतर मूल', w: 7, align: 'center' },
+      { label: 'अंतर DA', w: 8, align: 'center' },
+      { label: 'अंतर HRA', w: 8, align: 'center' },
+      { label: 'Total', w: 8, align: 'center' }
+    ]
+  };
+
+  function getFormatColDefs(fmtKey, cfg) {
+    const base = FORMAT_COL_DEFS[fmtKey];
+    if (!base) return [];
+    if (fmtKey === 'hra_order' && cfg && cfg.showRemarkCol === false) {
+      return base.filter(d => !d.optionalRemark);
+    }
+    return base;
+  }
+
+  function getResolvedCols(fmtKey, cfg) {
+    const defs = getFormatColDefs(fmtKey, cfg);
+    if (!defs.length) return { defs: [], widths: [], aligns: [], colgroup: '' };
+    const rawW = defs.map((d, i) => {
+      const cw = (cfg && Array.isArray(cfg.colWidths) && Number(cfg.colWidths[i]) > 0) ? Number(cfg.colWidths[i]) : d.w;
+      return Math.max(4, cw);
+    });
+    const sumW = rawW.reduce((a, b) => a + b, 0) || 100;
+    const widths = rawW.map(w => +((w / sumW) * 100).toFixed(2));
+    const aligns = defs.map((d, i) => {
+      const ca = cfg && Array.isArray(cfg.colAligns) && cfg.colAligns[i];
+      return (ca === 'left' || ca === 'center' || ca === 'right') ? ca : d.align;
+    });
+    const colgroup = `<colgroup>${widths.map(w => `<col style="width:${w}%;" />`).join('')}</colgroup>`;
+    return { defs, widths, aligns, colgroup };
+  }
+
+  function colAlignStyle(align, extra) {
+    const al = align === 'left' ? 'text-align:left; padding-left:6px;' : (align === 'right' ? 'text-align:right; padding-right:6px;' : 'text-align:center;');
+    return extra ? `${al} ${extra}` : al;
+  }
+
+  function renderAmtPct(amt, pct, c, align) {
     const mode = (c && c.pctMode) || 'both';
-    if (mode === 'none') return `<div class="amt-pct-wrap no-pct"><span class="amt-val">${amt}</span></div>`;
-    const cls = ['amt-pct-wrap', mode === 'screen' ? 'pct-screen-only' : ''].filter(Boolean).join(' ');
+    const alCls = 'al-' + (align || 'center');
+    if (mode === 'none') return `<div class="amt-pct-wrap no-pct ${alCls}"><span class="amt-val">${amt}</span></div>`;
+    const cls = ['amt-pct-wrap', alCls, mode === 'screen' ? 'pct-screen-only' : ''].filter(Boolean).join(' ');
     return `<div class="${cls}"><span class="amt-val">${amt}</span><span class="pct-tag">@${pct}%</span></div>`;
   }
 
@@ -729,6 +837,9 @@
     elStyle.setProperty('--pdf-header-size', c.headerSize + 'pt');
     elStyle.setProperty('--pdf-meta-size', c.metaSize + 'pt');
     elStyle.setProperty('--pdf-meta-pad', c.metaPadPx + 'px');
+    elStyle.setProperty('--pdf-meta-lh', String(c.metaLineHeight ?? 1.65));
+    elStyle.setProperty('--pdf-meta-item-gap', Number(c.metaItemGapPx ?? 38) + 'px');
+    elStyle.setProperty('--pdf-meta-mb', Number(c.metaBottomGapPx ?? 10) + 'px');
     elStyle.setProperty('--pdf-th-size', c.thSize + 'pt');
     elStyle.setProperty('--pdf-sum-size', c.sumSize + 'pt');
     elStyle.setProperty('--pdf-sig-size', c.sigSize + 'pt');
@@ -776,37 +887,48 @@
       return out;
     };
 
-    const vihitHdr = subTitle => `
+    const vihitHdr = subTitle => {
+      let sn = 1;
+      const l1 = `<div class="z-meta-line">${sn++}. कर्मचारी का नाम / पदनाम :- <u>${esc(t.name || '')} (${esc(t.designation || t.teacherClass || '')})</u></div>`;
+      const idParts = [];
+      if (c.showMetaPran !== false) idParts.push(`<span>${sn++}. प्राण न० :- <u>${esc(t.pran || '')}</u></span>`);
+      if (c.showMetaEsks !== false) idParts.push(`<span>${sn++}. ESKS ID :- <u>${esc(t.teacherId || '')}</u></span>`);
+      if (c.showMetaEmpId !== false) idParts.push(`<span>${sn++}. Employee ID :- <u>${esc(empId)}</u></span>`);
+      const l2 = idParts.length ? `<div class="z-meta-idrow">${idParts.join('')}</div>` : '';
+      const l3 = c.showSchoolLine !== false ? `<div class="z-meta-line">${sn++}. विद्यालय :- <u>${esc(s.schoolName || '')}</u></div>` : '';
+      return `
       <div class="z-title style-zone" data-zone="title" onclick="selectStyleZone('title', event)" style="text-decoration:underline;">विहित प्रपत्र (${esc(subTitle)})</div>
       <div class="z-meta-block style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)">
-        1. कर्मचारी का नाम / पदनाम :- <u>${esc(t.name || '')} (${esc(t.designation || t.teacherClass || '')})</u><br />
-        2. प्राण न० :- <u>${esc(t.pran || '')}</u> &nbsp;&nbsp;&nbsp; 3. ESKS ID :- <u>${esc(t.teacherId || '')}</u> &nbsp;&nbsp;&nbsp; 4. Employee ID :- <u>${esc(empId)}</u><br />
-        5. विद्यालय :- <u>${esc(s.schoolName || '')}</u>
+        ${l1}${l2}${l3}
       </div>`;
+    };
 
     if (fmtKey === 'vihit_da') {
+      const colCfg = getResolvedCols('vihit_da', c);
+      const al = colCfg.aligns;
       const list = c.onlyDiffRows ? computed.filter(x => x.dDa !== 0) : computed;
       const rTot = list.reduce((a, b) => a + b.rDa, 0), pTot = list.reduce((a, b) => a + b.pDa, 0), dTot = list.reduce((a, b) => a + b.dDa, 0);
       const daNps = c.deductNps ? list.reduce((a, b) => a + b.dDaNps, 0) : 0;
       const netDa = dTot - daNps - pa.deductTotal;
       const paRowsDa = pa.displayItems.map(item => `
-        <tr class="tot-row"><td colspan="4" style="text-align:right; padding-right:8px;">${esc(item.label)}${item.deduct ? ' (-)' : ' (सूचनार्थ)'}</td><td class="num-nw">${item.deduct ? '-' + item.net : item.net}</td><td></td></tr>`).join('');
+        <tr class="tot-row"><td colspan="4" style="text-align:right; padding-right:8px;">${esc(item.label)}${item.deduct ? ' (-)' : ' (सूचनार्थ)'}</td><td class="num-nw" style="${colAlignStyle(al[4])}">${item.deduct ? '-' + item.net : item.net}</td><td></td></tr>`).join('');
       const extraFinalNeeded = c.deductNps || pa.displayItems.length > 0;
-      const npsRowsHtml = (c.deductNps ? `<tr class="tot-row"><td colspan="4" style="text-align:right; padding-right:8px;">NPS कटौती (-10%)</td><td class="num-nw">-${daNps}</td><td></td></tr>` : '')
+      const npsRowsHtml = (c.deductNps ? `<tr class="tot-row"><td colspan="4" style="text-align:right; padding-right:8px;">NPS कटौती (-10%)</td><td class="num-nw" style="${colAlignStyle(al[4])}">-${daNps}</td><td></td></tr>` : '')
         + paRowsDa
-        + (extraFinalNeeded ? `<tr class="tot-row"><td colspan="4" style="text-align:right; padding-right:8px;">शुद्ध देय अंतर राशि (Net Payable)</td><td class="num-nw">${netDa}</td><td></td></tr>` : '');
+        + (extraFinalNeeded ? `<tr class="tot-row"><td colspan="4" style="text-align:right; padding-right:8px;">शुद्ध देय अंतर राशि (Net Payable)</td><td class="num-nw" style="${colAlignStyle(al[4])}">${netDa}</td><td></td></tr>` : '');
       const chunks = chunkList(list, c.rowsPerPage);
       return chunks.map((chunk, pIdx) => {
         const isLast = pIdx === chunks.length - 1;
         return wrapSheet(`
           ${vihitHdr('महंगाई भत्ता अंतर राशि — DA Arrear' + (chunks.length > 1 ? ` (पेज ${pIdx + 1}/${chunks.length})` : ''))}
           <table class="arr-print-tbl">
+            ${colCfg.colgroup}
             <thead class="style-zone" data-zone="th" onclick="selectStyleZone('th', event)">
-              <tr><th style="width:17%;">माह का नाम</th><th style="width:12%;">मूल वेतन</th><th style="width:23%;">पूर्व में प्राप्त महंगाई भत्ता की राशि</th><th style="width:23%;">महंगाई भत्ता दावा की राशि</th><th style="width:13%;">अंतर राशि</th><th style="width:12%;">अभियुक्ति</th></tr>
+              <tr><th>माह का नाम</th><th>मूल वेतन</th><th>पूर्व में प्राप्त महंगाई भत्ता की राशि</th><th>महंगाई भत्ता दावा की राशि</th><th>अंतर राशि</th><th>अभियुक्ति</th></tr>
             </thead>
             <tbody class="style-zone" data-zone="td" onclick="selectStyleZone('td', event)">
-              ${chunk.map(r => `<tr><td style="text-align:left; padding-left:6px; font-weight:600;">${esc(hindiMonthLabel(r))}</td><td class="num-nw">${r.pBasic}</td><td>${renderAmtPct(r.rDa, r.rDaPct, c)}</td><td>${renderAmtPct(r.pDa, r.pDaPct, c)}</td><td class="num-nw" style="font-weight:700;">${r.dDa}</td><td>${esc(r.remark || '')}</td></tr>`).join('')}
-              ${isLast ? `<tr class="tot-row"><td>कुल योग</td><td>—</td><td class="num-nw">${rTot}</td><td class="num-nw">${pTot}</td><td class="num-nw">${dTot}</td><td></td></tr>${npsRowsHtml}` : ''}
+              ${chunk.map(r => `<tr><td style="${colAlignStyle(al[0], 'font-weight:600;')}">${esc(hindiMonthLabel(r))}</td><td class="num-nw" style="${colAlignStyle(al[1])}">${r.pBasic}</td><td style="${colAlignStyle(al[2])}">${renderAmtPct(r.rDa, r.rDaPct, c, al[2])}</td><td style="${colAlignStyle(al[3])}">${renderAmtPct(r.pDa, r.pDaPct, c, al[3])}</td><td class="num-nw" style="${colAlignStyle(al[4], 'font-weight:700;')}">${r.dDa}</td><td style="${colAlignStyle(al[5])}">${esc(r.remark || '')}</td></tr>`).join('')}
+              ${isLast ? `<tr class="tot-row"><td style="${colAlignStyle(al[0])}">कुल योग</td><td style="${colAlignStyle(al[1])}">—</td><td class="num-nw" style="${colAlignStyle(al[2])}">${rTot}</td><td class="num-nw" style="${colAlignStyle(al[3])}">${pTot}</td><td class="num-nw" style="${colAlignStyle(al[4])}">${dTot}</td><td></td></tr>${npsRowsHtml}` : ''}
             </tbody>
           </table>
           ${isLast ? `<div class="z-summary style-zone" data-zone="summary" onclick="selectStyleZone('summary', event)">${extraFinalNeeded ? `शुद्ध देय राशि :- ₹${netDa} &nbsp;|&nbsp; शब्दों में :- ` : 'कुल अंतर राशि शब्दों में :- '}Rupees ${esc(numberToWords(netDa))}</div>${buildSignatureRowHtml(c, s)}` : `<div style="text-align:right; font-size:0.78rem; font-weight:700; margin-top:6px;">क्रमशः अगले पेज पर (Page ${pIdx + 2}) →</div>`}
@@ -815,6 +937,8 @@
     }
 
     if (fmtKey === 'vihit_pdf') {
+      const colCfg = getResolvedCols('vihit_pdf', c);
+      const al = colCfg.aligns;
       let hdrRecPct = '50', hdrPayPct = '55', bodyRowsHtml = '';
       let totRec = 0, totPay = 0, totDiff = 0, totDaNps = 0;
       if (c.vihitPdfMode === 'fixed2526') {
@@ -824,7 +948,7 @@
         const mkRow = (k, lbl) => {
           const r = byKey.get(k);
           if (r) { totRec += r.rDa; totPay += r.pDa; totDiff += r.dDa; totDaNps += r.dDaNps; }
-          return `<tr><td class="m-col">${lbl}</td><td><div class="vihit-cell-edit" contenteditable="true">${r ? r.pBasic : ''}</div></td><td><div class="vihit-cell-edit" contenteditable="true">${r ? r.rDa : ''}</div></td><td><div class="vihit-cell-edit" contenteditable="true">${r ? r.pDa : ''}</div></td><td style="font-weight:700;"><div class="vihit-cell-edit" contenteditable="true">${r ? r.dDa : ''}</div></td><td><div class="vihit-cell-edit" contenteditable="true">${r ? esc(r.remark || '') : ''}</div></td></tr>`;
+          return `<tr><td class="m-col" style="${colAlignStyle(al[0])}">${lbl}</td><td style="${colAlignStyle(al[1])}"><div class="vihit-cell-edit" contenteditable="true">${r ? r.pBasic : ''}</div></td><td style="${colAlignStyle(al[2])}"><div class="vihit-cell-edit" contenteditable="true">${r ? r.rDa : ''}</div></td><td style="${colAlignStyle(al[3])}"><div class="vihit-cell-edit" contenteditable="true">${r ? r.pDa : ''}</div></td><td style="${colAlignStyle(al[4], 'font-weight:700;')}"><div class="vihit-cell-edit" contenteditable="true">${r ? r.dDa : ''}</div></td><td style="${colAlignStyle(al[5])}"><div class="vihit-cell-edit" contenteditable="true">${r ? esc(r.remark || '') : ''}</div></td></tr>`;
         };
         bodyRowsHtml = block1.map(([k, l]) => mkRow(k, l)).join('') + `<tr class="slab-div-row"><td></td><td></td><td>@ 60%</td><td>@ 63 %</td><td></td><td></td></tr>` + block2.map(([k, l]) => mkRow(k, l)).join('');
       } else {
@@ -836,31 +960,36 @@
             const curSlab = `${r.rDaPct}|${r.pDaPct}`;
             if (idx > 0 && curSlab !== prevSlab) { bodyRowsHtml += `<tr class="slab-div-row"><td></td><td></td><td>@ ${r.rDaPct}%</td><td>@ ${r.pDaPct} %</td><td></td><td></td></tr>`; prevSlab = curSlab; }
             totRec += r.rDa; totPay += r.pDa; totDiff += r.dDa; totDaNps += r.dDaNps;
-            bodyRowsHtml += `<tr><td class="m-col">${esc(hindiMonthLabel(r))}</td><td><div class="vihit-cell-edit" contenteditable="true">${r.pBasic}</div></td><td><div class="vihit-cell-edit" contenteditable="true">${r.rDa}</div></td><td><div class="vihit-cell-edit" contenteditable="true">${r.pDa}</div></td><td style="font-weight:700;"><div class="vihit-cell-edit" contenteditable="true">${r.dDa}</div></td><td><div class="vihit-cell-edit" contenteditable="true">${esc(r.remark || '')}</div></td></tr>`;
+            bodyRowsHtml += `<tr><td class="m-col" style="${colAlignStyle(al[0])}">${esc(hindiMonthLabel(r))}</td><td style="${colAlignStyle(al[1])}"><div class="vihit-cell-edit" contenteditable="true">${r.pBasic}</div></td><td style="${colAlignStyle(al[2])}"><div class="vihit-cell-edit" contenteditable="true">${r.rDa}</div></td><td style="${colAlignStyle(al[3])}"><div class="vihit-cell-edit" contenteditable="true">${r.pDa}</div></td><td style="${colAlignStyle(al[4], 'font-weight:700;')}"><div class="vihit-cell-edit" contenteditable="true">${r.dDa}</div></td><td style="${colAlignStyle(al[5])}"><div class="vihit-cell-edit" contenteditable="true">${esc(r.remark || '')}</div></td></tr>`;
           });
         } else {
           bodyRowsHtml = `<tr><td colspan="6" style="padding:16px; color:#64748b;">कोई DA अंतर डेटा नहीं मिला।</td></tr>`;
         }
       }
       const empLine = `${t.name || ''}${t.designation ? ' / ' + t.designation : (t.teacherClass ? ' (' + t.teacherClass + ')' : '')}`;
+      let mSn = 1;
+      const metaRows = [`<tr><td style="width:235px;">${mSn++}.&nbsp;&nbsp;कर्मचारी का नाम / पदनाम</td><td style="width:22px; text-align:center;">-</td><td><span class="vihit-cell-edit" contenteditable="true">${esc(empLine)}</span></td></tr>`];
+      if (c.showMetaPran !== false) metaRows.push(`<tr><td>${mSn++}.&nbsp;&nbsp;प्राण न० .</td><td style="text-align:center;">-</td><td><span class="vihit-cell-edit" contenteditable="true">${esc(t.pran || '')}</span></td></tr>`);
+      if (c.showMetaEsks === true) metaRows.push(`<tr><td>${mSn++}.&nbsp;&nbsp;ESKS ID</td><td style="text-align:center;">-</td><td><span class="vihit-cell-edit" contenteditable="true">${esc(t.teacherId || '')}</span></td></tr>`);
+      if (c.showMetaEmpId === true) metaRows.push(`<tr><td>${mSn++}.&nbsp;&nbsp;Employee ID</td><td style="text-align:center;">-</td><td><span class="vihit-cell-edit" contenteditable="true">${esc(empId)}</span></td></tr>`);
+      if (c.showSchoolLine !== false) metaRows.push(`<tr><td>${mSn++}.&nbsp;&nbsp;विद्यालय का नाम</td><td style="text-align:center;">-</td><td><span class="vihit-cell-edit" contenteditable="true">${esc(s.schoolName || '')}</span></td></tr>`);
+
       return wrapSheet(`
         <div class="z-title style-zone" data-zone="title" onclick="selectStyleZone('title', event)">विहित प्रपत्र</div>
         <table class="vihit-pdf-meta style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)">
-          <tr><td style="width:235px;">1.&nbsp;&nbsp;कर्मचारी का नाम / पदनाम</td><td style="width:22px; text-align:center;">-</td><td><span class="vihit-cell-edit" contenteditable="true">${esc(empLine)}</span></td></tr>
-          <tr><td>2.&nbsp;&nbsp;प्राण न० .</td><td style="text-align:center;">-</td><td><span class="vihit-cell-edit" contenteditable="true">${esc(t.pran || '')}</span></td></tr>
-          ${c.showSchoolLine ? `<tr><td>3.&nbsp;&nbsp;विद्यालय का नाम</td><td style="text-align:center;">-</td><td><span class="vihit-cell-edit" contenteditable="true">${esc(s.schoolName || '')}</span></td></tr>` : ''}
+          ${metaRows.join('')}
         </table>
         <table class="vihit-pdf-tbl">
-          <colgroup><col style="width:14%;" /><col style="width:15%;" /><col style="width:20%;" /><col style="width:20%;" /><col style="width:15%;" /><col style="width:16%;" /></colgroup>
+          ${colCfg.colgroup}
           <thead class="style-zone" data-zone="th" onclick="selectStyleZone('th', event)">
             <tr><th>माह का नाम</th><th>मूल वेतन</th><th>पूर्व में प्राप्त महंगाई भत्ता कि<br />राशि @ ${esc(hdrRecPct)}%</th><th>महंगाई भत्ता दावा की राशि<br />@${esc(hdrPayPct)}%</th><th>अंतर राशि</th><th>अभियुक्ति</th></tr>
           </thead>
           <tbody class="style-zone" data-zone="td" onclick="selectStyleZone('td', event)">
             ${bodyRowsHtml}
-            <tr class="tot-pdf-row"><td class="m-col">कुल योग</td><td></td><td>${totRec || ''}</td><td>${totPay || ''}</td><td>${totDiff || ''}</td><td></td></tr>
-            ${c.deductNps && totDiff > 0 ? `<tr class="tot-pdf-row"><td colspan="4" style="text-align:right; padding-right:10px;">NPS कटौती (-10%)</td><td>-${totDaNps}</td><td></td></tr>` : ''}
-            ${pa.displayItems.map(item => `<tr class="tot-pdf-row"><td colspan="4" style="text-align:right; padding-right:10px;">${esc(item.label)}${item.deduct ? ' (-)' : ''}</td><td>${item.deduct ? '-' + item.net : item.net}</td><td></td></tr>`).join('')}
-            ${((c.deductNps && totDiff > 0) || pa.displayItems.length > 0) ? `<tr class="tot-pdf-row"><td colspan="4" style="text-align:right; padding-right:10px;">शुद्ध देय अंतर राशि</td><td>${totDiff - (c.deductNps ? totDaNps : 0) - pa.deductTotal}</td><td></td></tr>` : ''}
+            <tr class="tot-pdf-row"><td class="m-col" style="${colAlignStyle(al[0])}">कुल योग</td><td></td><td style="${colAlignStyle(al[2])}">${totRec || ''}</td><td style="${colAlignStyle(al[3])}">${totPay || ''}</td><td style="${colAlignStyle(al[4])}">${totDiff || ''}</td><td></td></tr>
+            ${c.deductNps && totDiff > 0 ? `<tr class="tot-pdf-row"><td colspan="4" style="text-align:right; padding-right:10px;">NPS कटौती (-10%)</td><td style="${colAlignStyle(al[4])}">-${totDaNps}</td><td></td></tr>` : ''}
+            ${pa.displayItems.map(item => `<tr class="tot-pdf-row"><td colspan="4" style="text-align:right; padding-right:10px;">${esc(item.label)}${item.deduct ? ' (-)' : ''}</td><td style="${colAlignStyle(al[4])}">${item.deduct ? '-' + item.net : item.net}</td><td></td></tr>`).join('')}
+            ${((c.deductNps && totDiff > 0) || pa.displayItems.length > 0) ? `<tr class="tot-pdf-row"><td colspan="4" style="text-align:right; padding-right:10px;">शुद्ध देय अंतर राशि</td><td style="${colAlignStyle(al[4])}">${totDiff - (c.deductNps ? totDaNps : 0) - pa.deductTotal}</td><td></td></tr>` : ''}
           </tbody>
         </table>
         ${buildSignatureRowHtml(c, s, 'प्रधानाध्यापक का हस्ताक्षर')}
@@ -868,6 +997,8 @@
     }
 
     if (fmtKey === 'vihit_hra') {
+      const colCfg = getResolvedCols('vihit_hra', c);
+      const al = colCfg.aligns;
       const list = c.onlyDiffRows ? computed.filter(x => x.dHra !== 0) : computed;
       const rTot = list.reduce((a, b) => a + b.rHra, 0), pTot = list.reduce((a, b) => a + b.pHra, 0), dTot = list.reduce((a, b) => a + b.dHra, 0);
       const chunks = chunkList(list, c.rowsPerPage);
@@ -876,12 +1007,13 @@
         return wrapSheet(`
           ${vihitHdr('आवास भत्ता अंतर राशि — HRA Arrear' + (chunks.length > 1 ? ` (पेज ${pIdx + 1}/${chunks.length})` : ''))}
           <table class="arr-print-tbl">
+            ${colCfg.colgroup}
             <thead class="style-zone" data-zone="th" onclick="selectStyleZone('th', event)">
-              <tr><th style="width:17%;">माह का नाम</th><th style="width:12%;">मूल वेतन</th><th style="width:23%;">पूर्व में प्राप्त आवास भत्ता (HRA)</th><th style="width:23%;">आवास भत्ता (HRA) दावा राशि</th><th style="width:13%;">अंतर राशि</th><th style="width:12%;">अभियुक्ति</th></tr>
+              <tr><th>माह का नाम</th><th>मूल वेतन</th><th>पूर्व में प्राप्त आवास भत्ता (HRA)</th><th>आवास भत्ता (HRA) दावा राशि</th><th>अंतर राशि</th><th>अभियुक्ति</th></tr>
             </thead>
             <tbody class="style-zone" data-zone="td" onclick="selectStyleZone('td', event)">
-              ${chunk.map(r => `<tr><td style="text-align:left; padding-left:6px; font-weight:600;">${esc(hindiMonthLabel(r))}</td><td class="num-nw">${r.pBasic}</td><td>${renderAmtPct(r.rHra, r.rHraPct, c)}</td><td>${renderAmtPct(r.pHra, r.pHraPct, c)}</td><td class="num-nw" style="font-weight:700;">${r.dHra}</td><td>${esc(r.remark || '')}</td></tr>`).join('')}
-              ${isLast ? `<tr class="tot-row"><td>कुल योग</td><td>—</td><td class="num-nw">${rTot}</td><td class="num-nw">${pTot}</td><td class="num-nw">${dTot}</td><td></td></tr>` : ''}
+              ${chunk.map(r => `<tr><td style="${colAlignStyle(al[0], 'font-weight:600;')}">${esc(hindiMonthLabel(r))}</td><td class="num-nw" style="${colAlignStyle(al[1])}">${r.pBasic}</td><td style="${colAlignStyle(al[2])}">${renderAmtPct(r.rHra, r.rHraPct, c, al[2])}</td><td style="${colAlignStyle(al[3])}">${renderAmtPct(r.pHra, r.pHraPct, c, al[3])}</td><td class="num-nw" style="${colAlignStyle(al[4], 'font-weight:700;')}">${r.dHra}</td><td style="${colAlignStyle(al[5])}">${esc(r.remark || '')}</td></tr>`).join('')}
+              ${isLast ? `<tr class="tot-row"><td style="${colAlignStyle(al[0])}">कुल योग</td><td style="${colAlignStyle(al[1])}">—</td><td class="num-nw" style="${colAlignStyle(al[2])}">${rTot}</td><td class="num-nw" style="${colAlignStyle(al[3])}">${pTot}</td><td class="num-nw" style="${colAlignStyle(al[4])}">${dTot}</td><td></td></tr>` : ''}
             </tbody>
           </table>
           ${isLast ? `<div class="z-summary style-zone" data-zone="summary" onclick="selectStyleZone('summary', event)">कुल आवास भत्ता अंतर राशि शब्दों में :- Rupees ${esc(numberToWords(dTot))}</div>${buildSignatureRowHtml(c, s)}` : `<div style="text-align:right; font-size:0.78rem; font-weight:700; margin-top:6px;">क्रमशः अगले पेज पर (Page ${pIdx + 2}) →</div>`}
@@ -890,6 +1022,8 @@
     }
 
     if (fmtKey === 'hra_order') {
+      const colCfg = getResolvedCols('hra_order', c);
+      const al = colCfg.aligns;
       const list = c.onlyDiffRows ? computed.filter(x => x.dHra !== 0) : computed;
       const bTot = list.reduce((a, b) => a + b.pBasic, 0), rTot = list.reduce((a, b) => a + b.rHra, 0), pTot = list.reduce((a, b) => a + b.pHra, 0), dTot = list.reduce((a, b) => a + b.dHra, 0);
       const uniqPayPct = [...new Set(list.map(x => x.pHraPct))], payPctHdr = uniqPayPct.length === 1 ? `@${uniqPayPct[0]}%` : '@10%';
@@ -898,8 +1032,11 @@
         ? `EXCLUSIVE-${t.subType || '1'}${t.teacherClass ? ' (' + t.teacherClass + ')' : ''}`
         : `${t.pdfTarget === 'BPSC' ? 'BPSC ' + (t.subType || '') : ''}${t.designation ? ' (' + t.designation + ')' : ''}`.trim() || (t.designation || '');
       const fmtOrderLines = txt => esc(txt || '').replace(/\s*\/\s*/, ' /<br />');
-      const remHdr = c.showRemarkCol ? `<th style="width:11%;">अभियुक्ति</th>` : '';
-      const hraIdExtras = [c.showHraEmpId ? `Employee ID :- ${esc(empId)}` : '', c.showHraEsksId ? `ESKS ID :- ${esc(t.teacherId || '')}` : ''].filter(Boolean).join(' &nbsp;&nbsp;&nbsp;&nbsp; ');
+      const remHdr = c.showRemarkCol ? `<th>अभियुक्ति</th>` : '';
+      const hraIdSpans = [];
+      if (c.showMetaPran !== false) hraIdSpans.push(`<span>प्राण न . :- ${esc(t.pran || '')}</span>`);
+      if (c.showHraEmpId) hraIdSpans.push(`<span>Employee ID :- ${esc(empId)}</span>`);
+      if (c.showHraEsksId) hraIdSpans.push(`<span>ESKS ID :- ${esc(t.teacherId || '')}</span>`);
       const chunks = chunkList(list, c.rowsPerPage);
       return chunks.map((chunk, pIdx) => {
         const isLast = pIdx === chunks.length - 1;
@@ -910,32 +1047,33 @@
           <div class="hra-ord-hdr style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)">
             <div class="hra-ord-row1"><span class="hra-ord-name">कर्मचारी का नाम - ${esc(t.name || '')}</span><span>पदनाम– ${esc(desigDisp)}${chunks.length > 1 ? ` &nbsp;(पेज ${pIdx + 1}/${chunks.length})` : ''}</span></div>
             <div>विद्यालय नाम- ${esc(s.schoolName || '')}</div>
-            <div>प्राण न . :- ${esc(t.pran || '')}${hraIdExtras ? ' &nbsp;&nbsp;&nbsp;&nbsp; ' + hraIdExtras : ''}</div>
+            ${hraIdSpans.length ? `<div class="z-meta-idrow">${hraIdSpans.join('')}</div>` : ''}
           </div>
           <table class="hra-ord-tbl">
+            ${colCfg.colgroup}
             <thead class="style-zone" data-zone="th" onclick="selectStyleZone('th', event)">
               <tr>
-                <th style="width:${c.showRemarkCol ? 13 : 15}%;">माह का नाम</th>
-                <th style="width:${c.showRemarkCol ? 10 : 11}%;">मूल वेतन</th>
-                <th style="width:${c.showRemarkCol ? 15 : 17}%;">पूर्व मे प्राप्त आवास<br />भत्ता की राशि ${esc(recPctHdr)}</th>
-                <th style="width:${c.showRemarkCol ? 15 : 17}%;">आवास भत्ता दावा<br />की राशि ${esc(payPctHdr)}</th>
-                <th style="width:${c.showRemarkCol ? 10 : 11}%;">अंतर राशि</th>
-                <th style="width:${c.showRemarkCol ? 14 : 16}%;">आवास भत्ता मे संशोधन<br />स्वीकृत्यादेश की संख्या</th>
-                <th style="width:${c.showRemarkCol ? 12 : 13}%;">किस तिथि से वर्धित<br />भुगतान स्वीकृत है</th>
+                <th>माह का नाम</th>
+                <th>मूल वेतन</th>
+                <th>पूर्व मे प्राप्त आवास<br />भत्ता की राशि ${esc(recPctHdr)}</th>
+                <th>आवास भत्ता दावा<br />की राशि ${esc(payPctHdr)}</th>
+                <th>अंतर राशि</th>
+                <th>आवास भत्ता मे संशोधन<br />स्वीकृत्यादेश की संख्या</th>
+                <th>किस तिथि से वर्धित<br />भुगतान स्वीकृत है</th>
                 ${remHdr}
               </tr>
             </thead>
             <tbody class="style-zone" data-zone="td" onclick="selectStyleZone('td', event)">
               ${chunk.length ? chunk.map((r, i) => `
                 <tr>
-                  <td class="m-col">${esc(hindiMonthLabel(r))}</td>
-                  <td class="num-nw">${r.pBasic}</td><td class="num-nw">${r.rHra}</td><td class="num-nw">${r.pHra}</td>
-                  <td class="num-nw" style="font-weight:700;">${r.dHra}</td>
-                  ${orderSpans[i] > 0 ? `<td class="ord-merged" rowspan="${orderSpans[i]}">${fmtOrderLines(r.hraOrderNo)}</td>` : ''}
-                  ${effSpans[i] > 0 ? `<td class="eff-merged" rowspan="${effSpans[i]}">${esc(r.hraEffDate || '')}</td>` : ''}
-                  ${c.showRemarkCol ? `<td>${esc(r.remark || '')}</td>` : ''}
+                  <td class="m-col" style="${colAlignStyle(al[0])}">${esc(hindiMonthLabel(r))}</td>
+                  <td class="num-nw" style="${colAlignStyle(al[1])}">${r.pBasic}</td><td class="num-nw" style="${colAlignStyle(al[2])}">${r.rHra}</td><td class="num-nw" style="${colAlignStyle(al[3])}">${r.pHra}</td>
+                  <td class="num-nw" style="${colAlignStyle(al[4], 'font-weight:700;')}">${r.dHra}</td>
+                  ${orderSpans[i] > 0 ? `<td class="ord-merged" style="${colAlignStyle(al[5])}" rowspan="${orderSpans[i]}">${fmtOrderLines(r.hraOrderNo)}</td>` : ''}
+                  ${effSpans[i] > 0 ? `<td class="eff-merged" style="${colAlignStyle(al[6])}" rowspan="${effSpans[i]}">${esc(r.hraEffDate || '')}</td>` : ''}
+                  ${c.showRemarkCol ? `<td style="${colAlignStyle(al[7])}">${esc(r.remark || '')}</td>` : ''}
                 </tr>`).join('') : `<tr><td colspan="${c.showRemarkCol ? 8 : 7}" style="padding:16px; color:#64748b;">Pay Slip PDF अपलोड करें या माह जोड़ें।</td></tr>`}
-              ${isLast ? `<tr class="tot-hra-row"><td>कुल</td><td class="num-nw">${bTot}</td><td class="num-nw">${rTot}</td><td class="num-nw">${pTot}</td><td class="num-nw">${dTot}</td><td colspan="${c.showRemarkCol ? 3 : 2}"></td></tr>` : ''}
+              ${isLast ? `<tr class="tot-hra-row"><td style="${colAlignStyle(al[0])}">कुल</td><td class="num-nw" style="${colAlignStyle(al[1])}">${bTot}</td><td class="num-nw" style="${colAlignStyle(al[2])}">${rTot}</td><td class="num-nw" style="${colAlignStyle(al[3])}">${pTot}</td><td class="num-nw" style="${colAlignStyle(al[4])}">${dTot}</td><td colspan="${c.showRemarkCol ? 3 : 2}"></td></tr>` : ''}
             </tbody>
           </table>
           ${isLast ? `<div class="z-summary style-zone" data-zone="summary" onclick="selectStyleZone('summary', event)">कुल अंतर राशि शब्दों में :- Rupees ${esc(numberToWords(dTot))}</div>${buildSignatureRowHtml(c, s)}` : `<div style="text-align:right; font-size:0.78rem; font-weight:700; margin-top:6px;">क्रमशः अगले पेज पर (Page ${pIdx + 2}) →</div>`}
@@ -944,6 +1082,8 @@
     }
 
     if (fmtKey === 'vihit_both') {
+      const colCfg = getResolvedCols('vihit_both', c);
+      const al = colCfg.aligns;
       const list = c.onlyDiffRows ? computed.filter(x => x.dDa !== 0 || x.dHra !== 0) : computed;
       const rDaT = list.reduce((a, b) => a + b.rDa, 0), pDaT = list.reduce((a, b) => a + b.pDa, 0), dDaT = list.reduce((a, b) => a + b.dDa, 0);
       const rHraT = list.reduce((a, b) => a + b.rHra, 0), pHraT = list.reduce((a, b) => a + b.pHra, 0), dHraT = list.reduce((a, b) => a + b.dHra, 0);
@@ -956,13 +1096,14 @@
         return wrapSheet(`
           ${vihitHdr('DA एवं HRA दोनों अंतर राशि विवरणी' + (chunks.length > 1 ? ` (पेज ${pIdx + 1}/${chunks.length})` : ''))}
           <table class="arr-print-tbl">
+            ${colCfg.colgroup}
             <thead class="style-zone" data-zone="th" onclick="selectStyleZone('th', event)">
-              <tr><th rowspan="2" style="width:11%;">माह का नाम</th><th rowspan="2" style="width:7%;">मूल वेतन</th><th colspan="3">महंगाई भत्ता (DA)</th><th colspan="3">आवास भत्ता (HRA)</th><th rowspan="2" style="width:9%;">कुल अंतर<br>(DA + HRA)</th><th rowspan="2" style="width:8%;">अभियुक्ति</th></tr>
+              <tr><th rowspan="2">माह का नाम</th><th rowspan="2">मूल वेतन</th><th colspan="3">महंगाई भत्ता (DA)</th><th colspan="3">आवास भत्ता (HRA)</th><th rowspan="2">कुल अंतर<br>(DA + HRA)</th><th rowspan="2">अभियुक्ति</th></tr>
               <tr><th>प्राप्त DA</th><th>दावा DA</th><th>अंतर DA</th><th>प्राप्त HRA</th><th>दावा HRA</th><th>अंतर HRA</th></tr>
             </thead>
             <tbody class="style-zone" data-zone="td" onclick="selectStyleZone('td', event)">
-              ${chunk.map(r => `<tr><td style="text-align:left; padding-left:5px; font-weight:600;">${esc(hindiMonthLabel(r))}</td><td class="num-nw">${r.pBasic}</td><td>${renderAmtPct(r.rDa, r.rDaPct, c)}</td><td>${renderAmtPct(r.pDa, r.pDaPct, c)}</td><td class="num-nw" style="font-weight:700;">${r.dDa}</td><td>${renderAmtPct(r.rHra, r.rHraPct, c)}</td><td>${renderAmtPct(r.pHra, r.pHraPct, c)}</td><td class="num-nw" style="font-weight:700;">${r.dHra}</td><td class="num-nw" style="font-weight:800;">${r.dDa + r.dHra}</td><td>${esc(r.remark || '')}</td></tr>`).join('')}
-              ${isLast ? `<tr class="tot-row"><td>कुल योग</td><td>—</td><td class="num-nw">${rDaT}</td><td class="num-nw">${pDaT}</td><td class="num-nw">${dDaT}</td><td class="num-nw">${rHraT}</td><td class="num-nw">${pHraT}</td><td class="num-nw">${dHraT}</td><td class="num-nw">${gTot}</td><td></td></tr>` : ''}
+              ${chunk.map(r => `<tr><td style="${colAlignStyle(al[0], 'font-weight:600;')}">${esc(hindiMonthLabel(r))}</td><td class="num-nw" style="${colAlignStyle(al[1])}">${r.pBasic}</td><td style="${colAlignStyle(al[2])}">${renderAmtPct(r.rDa, r.rDaPct, c, al[2])}</td><td style="${colAlignStyle(al[3])}">${renderAmtPct(r.pDa, r.pDaPct, c, al[3])}</td><td class="num-nw" style="${colAlignStyle(al[4], 'font-weight:700;')}">${r.dDa}</td><td style="${colAlignStyle(al[5])}">${renderAmtPct(r.rHra, r.rHraPct, c, al[5])}</td><td style="${colAlignStyle(al[6])}">${renderAmtPct(r.pHra, r.pHraPct, c, al[6])}</td><td class="num-nw" style="${colAlignStyle(al[7], 'font-weight:700;')}">${r.dHra}</td><td class="num-nw" style="${colAlignStyle(al[8], 'font-weight:800;')}">${r.dDa + r.dHra}</td><td style="${colAlignStyle(al[9])}">${esc(r.remark || '')}</td></tr>`).join('')}
+              ${isLast ? `<tr class="tot-row"><td style="${colAlignStyle(al[0])}">कुल योग</td><td style="${colAlignStyle(al[1])}">—</td><td class="num-nw" style="${colAlignStyle(al[2])}">${rDaT}</td><td class="num-nw" style="${colAlignStyle(al[3])}">${pDaT}</td><td class="num-nw" style="${colAlignStyle(al[4])}">${dDaT}</td><td class="num-nw" style="${colAlignStyle(al[5])}">${rHraT}</td><td class="num-nw" style="${colAlignStyle(al[6])}">${pHraT}</td><td class="num-nw" style="${colAlignStyle(al[7])}">${dHraT}</td><td class="num-nw" style="${colAlignStyle(al[8])}">${gTot}</td><td></td></tr>` : ''}
             </tbody>
           </table>
           ${isLast ? `<div class="z-summary style-zone" data-zone="summary" onclick="selectStyleZone('summary', event)">कुल DA+HRA अंतर राशि :- ₹${gTot}${c.deductNps ? ` &nbsp;|&nbsp; NPS कटौती (-10% DA पर) :- ₹${bothNps}` : ''}${paLineBoth}${(c.deductNps || pa.displayItems.length) ? ` &nbsp;|&nbsp; <u>शुद्ध देय :- ₹${netBoth}</u>` : ''} &nbsp;|&nbsp; शब्दों में :- Rupees ${esc(numberToWords(netBoth))}</div>${buildSignatureRowHtml(c, s)}` : `<div style="text-align:right; font-size:0.78rem; font-weight:700; margin-top:6px;">क्रमशः अगले पेज पर (Page ${pIdx + 2}) →</div>`}
@@ -971,29 +1112,33 @@
     }
 
     if (fmtKey === 'register') {
+      const colCfg = getResolvedCols('register', c);
+      const al = colCfg.aligns;
       const list = c.onlyDiffRows ? computed.filter(x => (x.dBasic !== 0 || x.dDa !== 0 || x.dHra !== 0)) : computed;
+      const regMetaSpans = [`<span>नाम: ${esc(t.name || '')}${t.teacherClass ? ' (' + esc(t.teacherClass) + ')' : ''}</span>`];
+      if (c.showMetaEsks !== false) regMetaSpans.push(`<span>ESKS ID: ${esc(t.teacherId || '')}</span>`);
+      if (c.showMetaEmpId !== false) regMetaSpans.push(`<span>Employee ID: ${esc(empId)}</span>`);
+      if (c.showMetaPran !== false) regMetaSpans.push(`<span>PRAN: ${esc(t.pran || '')}</span>`);
       const chunks = chunkList(list, c.rowsPerPage);
       return chunks.map((chunk, pIdx) => {
         const isLast = pIdx === chunks.length - 1;
         return wrapSheet(`
           <div class="z-title style-zone" data-zone="title" onclick="selectStyleZone('title', event)">${esc(s.schoolName || '')} — अंतर वेतन सारणी (प्राप्त / देय / अन्तर)${chunks.length > 1 ? ` (पेज ${pIdx + 1}/${chunks.length})` : ''}</div>
           <div class="z-meta-bar style-zone" data-zone="meta" onclick="selectStyleZone('meta', event)">
-            <span>नाम: ${esc(t.name || '')}${t.teacherClass ? ' (' + esc(t.teacherClass) + ')' : ''}</span>
-            <span>ESKS ID: ${esc(t.teacherId || '')}</span>
-            <span>Employee ID: ${esc(empId)}</span>
-            <span>PRAN: ${esc(t.pran || '')}</span>
+            ${regMetaSpans.join('')}
           </div>
           <table class="arr-print-tbl">
+            ${colCfg.colgroup}
             <thead class="style-zone" data-zone="th" onclick="selectStyleZone('th', event)">
-              <tr><th rowspan="2" style="width:8%;">माह</th><th colspan="3">प्राप्त राशि</th><th colspan="3">देय राशि</th><th colspan="4">अन्तर राशि</th></tr>
+              <tr><th rowspan="2">माह</th><th colspan="3">प्राप्त राशि</th><th colspan="3">देय राशि</th><th colspan="4">अन्तर राशि</th></tr>
               <tr><th>मूल वेतन</th><th>DA</th><th>HRA</th><th>मूल वेतन</th><th>DA</th><th>HRA</th><th>मूल वेतन</th><th>DA</th><th>HRA</th><th>Total</th></tr>
             </thead>
             <tbody class="style-zone" data-zone="td" onclick="selectStyleZone('td', event)">
               ${chunk.map(r => {
                 const rowTot = r.dBasic + r.dDa + r.dHra;
-                return `<tr><td style="font-weight:700;">${esc(r.label)}</td><td class="num-nw">${r.rBasic}</td><td>${renderAmtPct(r.rDa, r.rDaPct, c)}</td><td>${renderAmtPct(r.rHra, r.rHraPct, c)}</td><td class="num-nw">${r.pBasic}</td><td>${renderAmtPct(r.pDa, r.pDaPct, c)}</td><td>${renderAmtPct(r.pHra, r.pHraPct, c)}</td><td class="num-nw">${r.dBasic || '—'}</td><td class="num-nw">${r.dDa || '—'}</td><td class="num-nw">${r.dHra || '—'}</td><td class="num-nw" style="font-weight:700;">${rowTot || '—'}</td></tr>`;
+                return `<tr><td style="${colAlignStyle(al[0], 'font-weight:700;')}">${esc(r.label)}</td><td class="num-nw" style="${colAlignStyle(al[1])}">${r.rBasic}</td><td style="${colAlignStyle(al[2])}">${renderAmtPct(r.rDa, r.rDaPct, c, al[2])}</td><td style="${colAlignStyle(al[3])}">${renderAmtPct(r.rHra, r.rHraPct, c, al[3])}</td><td class="num-nw" style="${colAlignStyle(al[4])}">${r.pBasic}</td><td style="${colAlignStyle(al[5])}">${renderAmtPct(r.pDa, r.pDaPct, c, al[5])}</td><td style="${colAlignStyle(al[6])}">${renderAmtPct(r.pHra, r.pHraPct, c, al[6])}</td><td class="num-nw" style="${colAlignStyle(al[7])}">${r.dBasic || '—'}</td><td class="num-nw" style="${colAlignStyle(al[8])}">${r.dDa || '—'}</td><td class="num-nw" style="${colAlignStyle(al[9])}">${r.dHra || '—'}</td><td class="num-nw" style="${colAlignStyle(al[10], 'font-weight:700;')}">${rowTot || '—'}</td></tr>`;
               }).join('')}
-              ${isLast ? `<tr class="tot-row"><td>कुल योग</td><td class="num-nw">${tot.rBasic}</td><td class="num-nw">${tot.rDa}</td><td class="num-nw">${tot.rHra}</td><td class="num-nw">${tot.pBasic}</td><td class="num-nw">${tot.pDa}</td><td class="num-nw">${tot.pHra}</td><td class="num-nw">${tot.dBasic}</td><td class="num-nw">${tot.dDa}</td><td class="num-nw">${tot.dHra}</td><td class="num-nw">${tot.dBasic + tot.dDa + tot.dHra}</td></tr>` : ''}
+              ${isLast ? `<tr class="tot-row"><td style="${colAlignStyle(al[0])}">कुल योग</td><td class="num-nw" style="${colAlignStyle(al[1])}">${tot.rBasic}</td><td class="num-nw" style="${colAlignStyle(al[2])}">${tot.rDa}</td><td class="num-nw" style="${colAlignStyle(al[3])}">${tot.rHra}</td><td class="num-nw" style="${colAlignStyle(al[4])}">${tot.pBasic}</td><td class="num-nw" style="${colAlignStyle(al[5])}">${tot.pDa}</td><td class="num-nw" style="${colAlignStyle(al[6])}">${tot.pHra}</td><td class="num-nw" style="${colAlignStyle(al[7])}">${tot.dBasic}</td><td class="num-nw" style="${colAlignStyle(al[8])}">${tot.dDa}</td><td class="num-nw" style="${colAlignStyle(al[9])}">${tot.dHra}</td><td class="num-nw" style="${colAlignStyle(al[10])}">${tot.dBasic + tot.dDa + tot.dHra}</td></tr>` : ''}
             </tbody>
           </table>
           ${isLast ? `<div class="z-summary style-zone" data-zone="summary" onclick="selectStyleZone('summary', event)"><div style="display:flex; flex-wrap:wrap; align-items:baseline; column-gap:22px; row-gap:2px;"><span>कुल सकल अन्तर: ₹${tot.dBasic + tot.dDa + tot.dHra}${c.deductNps ? ` &nbsp;|&nbsp; NPS कटौती (-): ₹${tot.dNps}` : ''}</span>${pa.displayItems.length ? pa.displayItems.map(item => `<span>${esc(item.label)}${item.deduct ? ' (-)' : ' (सूचनार्थ)'}: ₹${item.net}</span>`).join('') : ''}</div><div><u>शुद्ध देय (Net Arrear): ₹${tot.netArrear}</u> &nbsp;(Rupees ${esc(numberToWords(tot.netArrear))})</div></div>${buildSignatureRowHtml(c, s)}` : `<div style="text-align:right; font-size:0.78rem; font-weight:700; margin-top:6px;">क्रमशः अगले पेज पर (Page ${pIdx + 2}) →</div>`}
@@ -1505,6 +1650,9 @@
     MONTHS_HI,
     COLGROUP_29,
     FORMAT_META,
+    FORMAT_COL_DEFS,
+    getFormatColDefs,
+    getResolvedCols,
     BASE_FMT_DEFAULTS,
     PER_FORMAT_OVERRIDES,
     DEFAULT_HRA_ORDER_PRESETS,

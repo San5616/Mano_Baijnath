@@ -581,12 +581,53 @@
     }
   };
 
+  const WA_PREF_KEY = 'mbhs_wa_pref_v1';
+  let activeShareTarget = { mode: 'general', teacherId: '', teacherName: '', mobile10: '' };
+
+  MBHS.getWaPref = function () {
+    try {
+      const v = localStorage.getItem(WA_PREF_KEY) || 'ask';
+      return ['ask', 'wa', 'wab', 'native'].includes(v) ? v : 'ask';
+    } catch (e) { return 'ask'; }
+  };
+
+  MBHS.setWaPref = function (val) {
+    const clean = ['ask', 'wa', 'wab', 'native'].includes(val) ? val : 'ask';
+    try { localStorage.setItem(WA_PREF_KEY, clean); } catch (e) {}
+    const sel = document.getElementById('wa-pref-sel');
+    if (sel) sel.value = clean;
+    const labels = {
+      ask: 'हमेशा पूछें (पॉपअप खुलेगा)',
+      wa: 'डिफ़ॉल्ट: WhatsApp (Normal / Clone)',
+      wab: 'डिफ़ॉल्ट: WhatsApp Business',
+      native: 'डिफ़ॉल्ट: सभी ऐप्स (System Share)'
+    };
+    MBHS.showToast(`⚙️ शेयर मोड सेव: ${labels[clean]}`);
+  };
+
+  MBHS.markTeacherWaSent = function (teacherId) {
+    if (!teacherId || !MBHS.isAdminOrCoAdmin()) return;
+    if (!MBHS.state.settings.waSentLog || typeof MBHS.state.settings.waSentLog !== 'object') {
+      MBHS.state.settings.waSentLog = {};
+    }
+    MBHS.state.settings.waSentLog[teacherId] = Date.now();
+    MBHS.saveAdminState(true);
+    if (typeof global.renderTeacherSelfPanel === 'function') {
+      try { global.renderTeacherSelfPanel(); } catch (e) {}
+    }
+  };
+
   MBHS.buildShareMessage = function (kind, teacherObj) {
     const base = MBHS.getBaseUrl();
     const sName = (MBHS.state.settings && MBHS.state.settings.schoolName) || 'मानो बैजनाथ +2 उच्च विद्यालय, कुल्हड़िया';
     if (kind === 'teacher_single' && teacherObj) {
+      const sd = (MBHS.state.teacherSelfDocs || []).find(x => x.id === teacherObj.id);
+      const pinChanged = !!(sd && sd.pinChanged);
       const defObj = MBHS.getDefaultTeacherPin(teacherObj);
-      return `नमस्ते ${teacherObj.name || 'सर/मैम'},\n\n${sName} का *शिक्षक सेल्फ-पोर्टल* शुरू हो गया है। यहाँ आप अपना प्रोफ़ाइल, मासिक अनुपस्थिति विवरणी, Pay Slip PDF और DA/HRA एरियर व शपथ पत्र खुद तैयार कर सकते हैं:\n\n🔗 *पोर्टल लिंक:* ${base}/teacher.html\n📱 *लॉग-इन ID:* ${teacherObj.mobile || teacherObj.teacherId || 'आपका मोबाइल नंबर / ESKS ID'}\n🔑 *पहला PIN:* ${defObj.hint} (पहले लॉग-इन पर नया 4-अंकों का PIN सेट करना होगा)\n\nधन्यवाद!`;
+      const pinLine = pinChanged
+        ? `🔑 *आपका PIN:* आपका बनाया हुआ 4-अंकों का पर्सनल PIN`
+        : `🔑 *पहला PIN:* ${defObj.hint} (पहले लॉग-इन पर नया 4-अंकों का PIN सेट करना होगा)`;
+      return `नमस्ते ${teacherObj.name || 'सर/मैम'},\n\n${sName} का *शिक्षक सेल्फ-पोर्टल* शुरू हो गया है। यहाँ आप अपना प्रोफ़ाइल, मासिक अनुपस्थिति विवरणी, Pay Slip PDF और DA/HRA एरियर व शपथ पत्र खुद तैयार कर सकते हैं:\n\n🔗 *पोर्टल लिंक:* ${base}/teacher.html\n📱 *लॉग-इन ID:* ${teacherObj.mobile || teacherObj.teacherId || 'आपका मोबाइल नंबर / ESKS ID'}\n${pinLine}\n\nधन्यवाद!`;
     }
     if (kind === 'teacher') {
       return `नमस्ते सभी शिक्षकगण,\n\n*${sName}* का *ऑनलाइन शिक्षक सेल्फ-पोर्टल* तैयार हो गया है। अब हर शिक्षक खुद लॉग-इन करके अपना प्रोफ़ाइल, मासिक अनुपस्थिति सारांश, दस्तावेज़ अपलोड और DA/HRA एरियर व शपथ पत्र PDF बना सकते हैं:\n\n🔗 *पोर्टल लिंक:* ${base}/teacher.html\n\n*लॉग-इन कैसे करें:*\n1️⃣ अपना 10-अंकों का मोबाइल नंबर (या ESKS ID) डालें\n2️⃣ पहली बार PIN में अपने *PRAN के अंतिम 4 अंक* डालें\n3️⃣ लॉग-इन के बाद अपना नया 4-अंकों का पर्सनल PIN सेट कर लें\n\n🔒 हर शिक्षक को केवल अपना ही डेटा दिखेगा।`;
@@ -597,32 +638,78 @@
     return `नमस्ते,\n\n*${sName}* का स्टाफ अनुपस्थिति एवं रिपोर्ट पोर्टल:\n🔗 *पोर्टल लिंक:* ${base}/staff.html\n🔑 कृपया एडमिन द्वारा दिया गया 6-अंकों का स्टाफ PIN डालकर लॉग-इन करें।`;
   };
 
-  MBHS.shareTeacherWhatsApp = function (t) {
-    if (!t) return;
-    const msg = MBHS.buildShareMessage('teacher_single', t);
-    const mob = String(t.mobile || '').replace(/\D/g, '');
-    const waUrl = mob.length >= 10
-      ? `https://wa.me/91${mob.slice(-10)}?text=${encodeURIComponent(msg)}`
-      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-    global.open(waUrl, '_blank', 'noopener');
+  MBHS.dispatchShareChannel = async function (channel, msg, mobile10, teacherId) {
+    const cleanMsg = String(msg || '').trim();
+    if (!cleanMsg) return;
+    const mob = String(mobile10 || '').replace(/\D/g, '').slice(-10);
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+
+    if (teacherId) MBHS.markTeacherWaSent(teacherId);
+
+    if (channel === 'copy') {
+      try {
+        await navigator.clipboard.writeText(cleanMsg);
+        MBHS.showToast('📋 पूरा मैसेज कॉपी हो गया!');
+      } catch (e) {
+        MBHS.showToast('कृपया टेक्स्ट चुनकर कॉपी करें');
+      }
+      return;
+    }
+
+    if (channel === 'sms') {
+      const sep = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? '&' : '?';
+      const smsUrl = mob.length === 10
+        ? `sms:+91${mob}${sep}body=${encodeURIComponent(cleanMsg)}`
+        : `sms:${sep}body=${encodeURIComponent(cleanMsg)}`;
+      global.location.href = smsUrl;
+      return;
+    }
+
+    if (channel === 'native') {
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'MBHS स्कूल पोर्टल लिंक', text: cleanMsg });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      // Fallback if desktop browser does not support navigator.share
+      const webUrl = mob.length === 10
+        ? `https://api.whatsapp.com/send?phone=91${mob}&text=${encodeURIComponent(cleanMsg)}`
+        : `https://api.whatsapp.com/send?text=${encodeURIComponent(cleanMsg)}`;
+      global.open(webUrl, '_blank', 'noopener');
+      return;
+    }
+
+    // Specific WhatsApp app intent on Android so WhatsApp Business NEVER hijacks Normal/Clone WhatsApp!
+    const pkg = channel === 'wab' ? 'com.whatsapp.w4b' : 'com.whatsapp';
+    const query = (mob.length === 10 ? `phone=91${mob}&` : '') + `text=${encodeURIComponent(cleanMsg)}`;
+    if (isAndroid) {
+      const fallbackUrl = encodeURIComponent(`https://api.whatsapp.com/send?${query}`);
+      global.location.href = `intent://send?${query}#Intent;scheme=whatsapp;package=${pkg};S.browser_fallback_url=${fallbackUrl};end`;
+    } else {
+      global.open(`https://api.whatsapp.com/send?${query}`, '_blank', 'noopener');
+    }
   };
 
-  MBHS.openShareLinksModal = function (defaultKind) {
+  MBHS.ensureShareModal = function () {
     let modal = document.getElementById('mbhs-wa-share-modal');
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'mbhs-wa-share-modal';
-      modal.className = 'modal-backdrop no-print';
-      modal.onclick = e => { if (e.target === modal) modal.classList.remove('open'); };
-      modal.innerHTML = `
-        <div class="modal modal-sm">
-          <div class="modal-hdr">
-            <h3>📲 WhatsApp पर पोर्टल लिंक शेयर करें</h3>
-            <button type="button" class="btn btn-light btn-sm" onclick="document.getElementById('mbhs-wa-share-modal').classList.remove('open')">✕</button>
-          </div>
-          <div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; border-radius:8px; padding:7px 9px; font-size:0.74rem; font-weight:700; margin-bottom:10px;">
-            🌐 ऑटो-डिटेक्टेड लाइव सर्वर URL: <span id="wa-live-base-url" style="text-decoration:underline; word-break:break-all;"></span><br/>
-            <span style="font-weight:500;">(अगर आप भविष्य में दूसरा GitHub पोर्टल/डोमेन भी बदलेंगे, तो यह लिंक अपने आप नए सर्वर के अनुसार अपडेट हो जाएगा।)</span>
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'mbhs-wa-share-modal';
+    modal.className = 'modal-backdrop no-print';
+    modal.onclick = e => { if (e.target === modal) modal.classList.remove('open'); };
+    modal.innerHTML = `
+      <div class="modal modal-sm">
+        <div class="modal-hdr">
+          <h3 id="wa-modal-title">📲 WhatsApp / SMS शेयर करें</h3>
+          <button type="button" class="btn btn-light btn-sm" onclick="document.getElementById('mbhs-wa-share-modal').classList.remove('open')">✕</button>
+        </div>
+
+        <div id="wa-general-header">
+          <div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; border-radius:8px; padding:7px 9px; font-size:0.73rem; font-weight:700; margin-bottom:9px;">
+            🌐 लाइव सर्वर URL: <span id="wa-live-base-url" style="text-decoration:underline; word-break:break-all;"></span>
           </div>
           <div class="auth-tabs" style="margin-bottom:9px;">
             <button type="button" class="auth-tab-btn active" id="watab-teacher" onclick="MBHS.selectShareKind('teacher')">👨‍🏫 स्कूल शिक्षक</button>
@@ -636,19 +723,86 @@
               <button type="button" class="btn btn-light btn-sm" onclick="MBHS.copyShareText('link')">📋 लिंक</button>
             </div>
           </div>
-          <div class="field" style="margin-bottom:10px;">
-            <label>WhatsApp मैसेज (भेजने से पहले एडिट कर सकते हैं)</label>
-            <textarea id="wa-share-msg" rows="7" style="font-size:0.79rem; line-height:1.45;"></textarea>
+        </div>
+
+        <div id="wa-single-banner" class="hidden" style="background:#eff6ff; border:1px solid #93c5fd; color:#1e3a8a; border-radius:9px; padding:8px 10px; margin-bottom:9px; font-size:0.79rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <strong id="wa-single-name">👨‍🏫 शिक्षक</strong>
+            <span class="badge badge-blue" id="wa-single-pin-tag">PIN</span>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-light btn-sm" onclick="MBHS.copyShareText('msg')">📋 पूरा मैसेज कॉपी</button>
-            <button type="button" class="btn btn-exc btn-sm" style="background:#16a34a;" onclick="MBHS.launchWhatsAppShare()">📲 WhatsApp पर भेजें</button>
+          <div style="font-size:0.74rem; color:#334155; margin-top:3px;">📱 मोबाइल नंबर: <strong id="wa-single-mob">—</strong></div>
+        </div>
+
+        <div class="field" style="margin-bottom:9px;">
+          <label>मैसेज प्रीव्यू (भेजने से पहले एडिट कर सकते हैं)</label>
+          <textarea id="wa-share-msg" rows="7" style="font-size:0.79rem; line-height:1.45;"></textarea>
+        </div>
+
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:8px; margin-bottom:10px;">
+          <div style="font-size:0.73rem; font-weight:800; color:#334155; margin-bottom:6px;">📲 किस ऐप से भेजना है चुनें (तीनों WhatsApp का सपोर्ट):</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <button type="button" class="btn btn-exc btn-sm" style="background:#16a34a; padding:8px 6px;" onclick="MBHS.launchWhatsAppShare('wa')">🟢 WhatsApp (Normal / Clone)</button>
+            <button type="button" class="btn btn-dark btn-sm" style="background:#075e54; border-color:#064e3b; padding:8px 6px;" onclick="MBHS.launchWhatsAppShare('wab')">💼 WhatsApp Business</button>
+            <button type="button" class="btn btn-primary btn-sm" style="padding:8px 6px;" onclick="MBHS.launchWhatsAppShare('native')">📤 सभी ऐप्स चुनें (3 WA)</button>
+            <button type="button" class="btn btn-light btn-sm" id="btn-wa-sms" style="padding:8px 6px;" onclick="MBHS.launchWhatsAppShare('sms')">💬 सीधा SMS भेजें</button>
           </div>
-        </div>`;
-      document.body.appendChild(modal);
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; border-top:1px solid #e2e8f0; padding-top:9px;">
+          <div style="display:flex; align-items:center; gap:5px; font-size:0.73rem; font-weight:700; color:#475569;">
+            <span>⚙️ 1-क्लिक मोड:</span>
+            <select id="wa-pref-sel" class="inline-select" style="width:auto; font-size:0.72rem; padding:3px 6px;" onchange="MBHS.setWaPref(this.value)">
+              <option value="ask">हमेशा पूछें (प्रीव्यू)</option>
+              <option value="wa">सीधा WhatsApp (Normal/Clone)</option>
+              <option value="wab">सीधा WhatsApp Business</option>
+              <option value="native">सीधा सभी ऐप्स (System)</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-light btn-sm" onclick="MBHS.launchWhatsAppShare('copy')">📋 पूरा मैसेज कॉपी</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+    return modal;
+  };
+
+  MBHS.shareTeacherWhatsApp = function (t, forceModal) {
+    if (!t) return;
+    const msg = MBHS.buildShareMessage('teacher_single', t);
+    const mob = String(t.mobile || '').replace(/\D/g, '').slice(-10);
+    const pref = MBHS.getWaPref();
+    if (!forceModal && pref !== 'ask') {
+      MBHS.dispatchShareChannel(pref, msg, mob, t.id);
+      return;
     }
+    const modal = MBHS.ensureShareModal();
+    activeShareTarget = { mode: 'single', teacherId: t.id, teacherName: t.name || '', mobile10: mob };
+    document.getElementById('wa-modal-title').textContent = '📲 शिक्षक क्रेडेंशियल शेयर करें';
+    document.getElementById('wa-general-header').classList.add('hidden');
+    document.getElementById('wa-single-banner').classList.remove('hidden');
+    document.getElementById('wa-single-name').textContent = `👨‍🏫 ${t.name || 'शिक्षक'}`;
+    document.getElementById('wa-single-mob').textContent = mob ? `+91 ${mob}` : 'मोबाइल दर्ज नहीं (कॉन्टैक्ट चुनें)';
+    const sd = (MBHS.state.teacherSelfDocs || []).find(x => x.id === t.id);
+    const pinTag = document.getElementById('wa-single-pin-tag');
+    if (pinTag) {
+      pinTag.textContent = (sd && sd.pinChanged) ? '✅ कस्टम PIN सेट' : '🔑 डिफ़ॉल्ट PIN हिंट';
+      pinTag.className = 'badge ' + ((sd && sd.pinChanged) ? 'badge-green' : 'badge-blue');
+    }
+    document.getElementById('wa-share-msg').value = msg;
+    const sel = document.getElementById('wa-pref-sel');
+    if (sel) sel.value = pref;
+    modal.classList.add('open');
+  };
+
+  MBHS.openShareLinksModal = function (defaultKind) {
+    const modal = MBHS.ensureShareModal();
+    activeShareTarget = { mode: 'general', teacherId: '', teacherName: '', mobile10: '' };
+    document.getElementById('wa-modal-title').textContent = '📲 WhatsApp पर पोर्टल लिंक शेयर करें';
+    document.getElementById('wa-general-header').classList.remove('hidden');
+    document.getElementById('wa-single-banner').classList.add('hidden');
     const baseEl = document.getElementById('wa-live-base-url');
     if (baseEl) baseEl.textContent = MBHS.getBaseUrl();
+    const sel = document.getElementById('wa-pref-sel');
+    if (sel) sel.value = MBHS.getWaPref();
     MBHS.selectShareKind(defaultKind || 'teacher');
     modal.classList.add('open');
   };
@@ -673,10 +827,17 @@
       .catch(() => MBHS.showToast('कृपया टेक्स्ट चुनकर कॉपी करें'));
   };
 
-  MBHS.launchWhatsAppShare = function () {
+  MBHS.launchWhatsAppShare = function (channel) {
     const msg = document.getElementById('wa-share-msg')?.value || '';
     if (!msg.trim()) return;
-    global.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    const ch = channel || 'wa';
+    const mob = activeShareTarget.mode === 'single' ? activeShareTarget.mobile10 : '';
+    const tid = activeShareTarget.mode === 'single' ? activeShareTarget.teacherId : '';
+    MBHS.dispatchShareChannel(ch, msg, mob, tid);
+    if (ch !== 'copy') {
+      const m = document.getElementById('mbhs-wa-share-modal');
+      if (m) m.classList.remove('open');
+    }
   };
 
   /* ===== SYNC ADMIN LAYOUT & ABSENTY HISTORY TO SCHOOL TEACHER SELF-PORTAL ===== */
