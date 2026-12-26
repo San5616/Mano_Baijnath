@@ -365,8 +365,9 @@
     }
     const ml = MBHS.state.settings.masterLock || 'OFF';
     if (ml === 'FULL') return true;
+    if (field === 'absenty' || field === 'remarks') return false;
     if (teacher && teacher.locked) return true;
-    if (ml === 'ABSENTY_ONLY') return !(field === 'absenty' || field === 'remarks');
+    if (ml === 'ABSENTY_ONLY') return true;
     return false;
   };
 
@@ -570,6 +571,179 @@
     }
   };
 
+
+  /* ===== DYNAMIC AUTO-URL & WHATSAPP PORTAL LINK SHARER (WORKS ON ANY GITHUB REPO / DOMAIN!) ===== */
+  MBHS.getBaseUrl = function () {
+    try {
+      return new URL('.', global.location.href).href.replace(/\/+$/, '');
+    } catch (e) {
+      return global.location.origin + global.location.pathname.replace(/\/[^/]*$/, '');
+    }
+  };
+
+  MBHS.buildShareMessage = function (kind, teacherObj) {
+    const base = MBHS.getBaseUrl();
+    const sName = (MBHS.state.settings && MBHS.state.settings.schoolName) || 'मानो बैजनाथ +2 उच्च विद्यालय, कुल्हड़िया';
+    if (kind === 'teacher_single' && teacherObj) {
+      const defObj = MBHS.getDefaultTeacherPin(teacherObj);
+      return `नमस्ते ${teacherObj.name || 'सर/मैम'},\n\n${sName} का *शिक्षक सेल्फ-पोर्टल* शुरू हो गया है। यहाँ आप अपना प्रोफ़ाइल, मासिक अनुपस्थिति विवरणी, Pay Slip PDF और DA/HRA एरियर व शपथ पत्र खुद तैयार कर सकते हैं:\n\n🔗 *पोर्टल लिंक:* ${base}/teacher.html\n📱 *लॉग-इन ID:* ${teacherObj.mobile || teacherObj.teacherId || 'आपका मोबाइल नंबर / ESKS ID'}\n🔑 *पहला PIN:* ${defObj.hint} (पहले लॉग-इन पर नया 4-अंकों का PIN सेट करना होगा)\n\nधन्यवाद!`;
+    }
+    if (kind === 'teacher') {
+      return `नमस्ते सभी शिक्षकगण,\n\n*${sName}* का *ऑनलाइन शिक्षक सेल्फ-पोर्टल* तैयार हो गया है। अब हर शिक्षक खुद लॉग-इन करके अपना प्रोफ़ाइल, मासिक अनुपस्थिति सारांश, दस्तावेज़ अपलोड और DA/HRA एरियर व शपथ पत्र PDF बना सकते हैं:\n\n🔗 *पोर्टल लिंक:* ${base}/teacher.html\n\n*लॉग-इन कैसे करें:*\n1️⃣ अपना 10-अंकों का मोबाइल नंबर (या ESKS ID) डालें\n2️⃣ पहली बार PIN में अपने *PRAN के अंतिम 4 अंक* डालें\n3️⃣ लॉग-इन के बाद अपना नया 4-अंकों का पर्सनल PIN सेट कर लें\n\n🔒 हर शिक्षक को केवल अपना ही डेटा दिखेगा।`;
+    }
+    if (kind === 'public') {
+      return `नमस्ते शिक्षक साथियों,\n\nबिहार के किसी भी विद्यालय के शिक्षक अब अपनी HRMS Pay Slip PDF अपलोड करके मिनटों में *DA, HRA (स्वीकृत्यादेश सहित), 29-कॉलम एरियर शीट और नोटरी शपथ पत्र* बिल्कुल निःशुल्क तैयार कर सकते हैं:\n\n🔗 *ऑनलाइन एरियर टूल:* ${base}/bihar-arrear.html\n\n✅ Pay Slip PDF केवल आपके ब्राउज़र में पढ़ी जाती है (100% सुरक्षित)\n✅ All-in-One मर्ज PDF डाउनलोड व WhatsApp शेयर\n✅ Employee ID + Mobile + 4-अंकों के PIN से डेटा कभी भी रिकवर करें`;
+    }
+    return `नमस्ते,\n\n*${sName}* का स्टाफ अनुपस्थिति एवं रिपोर्ट पोर्टल:\n🔗 *पोर्टल लिंक:* ${base}/staff.html\n🔑 कृपया एडमिन द्वारा दिया गया 6-अंकों का स्टाफ PIN डालकर लॉग-इन करें।`;
+  };
+
+  MBHS.shareTeacherWhatsApp = function (t) {
+    if (!t) return;
+    const msg = MBHS.buildShareMessage('teacher_single', t);
+    const mob = String(t.mobile || '').replace(/\D/g, '');
+    const waUrl = mob.length >= 10
+      ? `https://wa.me/91${mob.slice(-10)}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    global.open(waUrl, '_blank', 'noopener');
+  };
+
+  MBHS.openShareLinksModal = function (defaultKind) {
+    let modal = document.getElementById('mbhs-wa-share-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'mbhs-wa-share-modal';
+      modal.className = 'modal-backdrop no-print';
+      modal.onclick = e => { if (e.target === modal) modal.classList.remove('open'); };
+      modal.innerHTML = `
+        <div class="modal modal-sm">
+          <div class="modal-hdr">
+            <h3>📲 WhatsApp पर पोर्टल लिंक शेयर करें</h3>
+            <button type="button" class="btn btn-light btn-sm" onclick="document.getElementById('mbhs-wa-share-modal').classList.remove('open')">✕</button>
+          </div>
+          <div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; border-radius:8px; padding:7px 9px; font-size:0.74rem; font-weight:700; margin-bottom:10px;">
+            🌐 ऑटो-डिटेक्टेड लाइव सर्वर URL: <span id="wa-live-base-url" style="text-decoration:underline; word-break:break-all;"></span><br/>
+            <span style="font-weight:500;">(अगर आप भविष्य में दूसरा GitHub पोर्टल/डोमेन भी बदलेंगे, तो यह लिंक अपने आप नए सर्वर के अनुसार अपडेट हो जाएगा।)</span>
+          </div>
+          <div class="auth-tabs" style="margin-bottom:9px;">
+            <button type="button" class="auth-tab-btn active" id="watab-teacher" onclick="MBHS.selectShareKind('teacher')">👨‍🏫 स्कूल शिक्षक</button>
+            <button type="button" class="auth-tab-btn" id="watab-public" onclick="MBHS.selectShareKind('public')">🌐 अन्य विद्यालय</button>
+            <button type="button" class="auth-tab-btn" id="watab-staff" onclick="MBHS.selectShareKind('staff')">🔐 स्टाफ पोर्टल</button>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label>सीधा लिंक</label>
+            <div style="display:flex; gap:5px;">
+              <input type="text" id="wa-direct-link" readonly style="flex:1; background:#f8fafc; font-weight:700; font-size:0.78rem;" />
+              <button type="button" class="btn btn-light btn-sm" onclick="MBHS.copyShareText('link')">📋 लिंक</button>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label>WhatsApp मैसेज (भेजने से पहले एडिट कर सकते हैं)</label>
+            <textarea id="wa-share-msg" rows="7" style="font-size:0.79rem; line-height:1.45;"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light btn-sm" onclick="MBHS.copyShareText('msg')">📋 पूरा मैसेज कॉपी</button>
+            <button type="button" class="btn btn-exc btn-sm" style="background:#16a34a;" onclick="MBHS.launchWhatsAppShare()">📲 WhatsApp पर भेजें</button>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+    }
+    const baseEl = document.getElementById('wa-live-base-url');
+    if (baseEl) baseEl.textContent = MBHS.getBaseUrl();
+    MBHS.selectShareKind(defaultKind || 'teacher');
+    modal.classList.add('open');
+  };
+
+  MBHS.selectShareKind = function (kind) {
+    ['teacher', 'public', 'staff'].forEach(k => {
+      const b = document.getElementById('watab-' + k);
+      if (b) b.classList.toggle('active', k === kind);
+    });
+    const base = MBHS.getBaseUrl();
+    const page = kind === 'public' ? 'bihar-arrear.html' : (kind === 'staff' ? 'staff.html' : 'teacher.html');
+    const linkEl = document.getElementById('wa-direct-link');
+    const msgEl = document.getElementById('wa-share-msg');
+    if (linkEl) linkEl.value = `${base}/${page}`;
+    if (msgEl) msgEl.value = MBHS.buildShareMessage(kind);
+  };
+
+  MBHS.copyShareText = function (which) {
+    const val = document.getElementById(which === 'link' ? 'wa-direct-link' : 'wa-share-msg')?.value || '';
+    navigator.clipboard.writeText(val)
+      .then(() => MBHS.showToast(which === 'link' ? '📋 लिंक कॉपी हो गया!' : '📋 पूरा मैसेज कॉपी हो गया!'))
+      .catch(() => MBHS.showToast('कृपया टेक्स्ट चुनकर कॉपी करें'));
+  };
+
+  MBHS.launchWhatsAppShare = function () {
+    const msg = document.getElementById('wa-share-msg')?.value || '';
+    if (!msg.trim()) return;
+    global.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  };
+
+  /* ===== SYNC ADMIN LAYOUT & ABSENTY HISTORY TO SCHOOL TEACHER SELF-PORTAL ===== */
+  MBHS.buildTeacherAbsentyHistory = function (teacherId) {
+    const hist = [];
+    const s = MBHS.state.settings || {};
+    const curT = (MBHS.state.teachers || []).find(x => x.id === teacherId);
+    if (curT) {
+      const isBpsc = curT.pdfTarget === 'BPSC';
+      hist.push({
+        label: `${s.month || 'वर्तमान माह'} 20${s.year || ''}`.trim() + ' (वर्तमान)',
+        absenty: curT.absenty || '—',
+        remarks: curT.remarks || '',
+        letterNo: isBpsc ? (s.letterBpsc || '') : (s.syncLetter ? (s.letterBpsc || '') : (s.letterExc || '')),
+        date: isBpsc ? (s.dateBpsc || '') : (s.syncLetter ? (s.dateBpsc || '') : (s.dateExc || '')),
+        savedAt: Date.now(),
+        isCurrent: true
+      });
+    }
+    (MBHS.state.archives || []).forEach(a => {
+      const at = (a.teachers || []).find(x => x.id === teacherId || (curT && x.name && curT.name && x.name.toUpperCase() === curT.name.toUpperCase()));
+      if (!at) return;
+      const as = a.settings || {};
+      const isBpsc = at.pdfTarget === 'BPSC';
+      hist.push({
+        label: a.label || `${as.month || ''} 20${as.year || ''}`.trim(),
+        absenty: at.absenty || '—',
+        remarks: at.remarks || '',
+        letterNo: isBpsc ? (as.letterBpsc || '') : (as.syncLetter ? (as.letterBpsc || '') : (as.letterExc || '')),
+        date: isBpsc ? (as.dateBpsc || '') : (as.syncLetter ? (as.dateBpsc || '') : (as.dateExc || '')),
+        savedAt: a.savedAt || 0,
+        isCurrent: false
+      });
+    });
+    return hist;
+  };
+
+  MBHS.syncSchoolConfigToSelfPortal = async function () {
+    if (!MBHS.isMasterAdmin()) return;
+    try {
+      const s = MBHS.state.settings || {};
+      await MBHS.teacherSelfIdxCol().doc('school_config').set({
+        schoolMeta: {
+          schoolName: s.schoolName || '',
+          blockName: s.blockName || 'कोईलवर',
+          districtName: s.districtName || 'भोजपुर',
+          hmName: s.hmName || '',
+          hraOrderPresets: s.hraOrderPresets || []
+        },
+        arrearFormatSettings: s.arrearFormatSettings || {},
+        updatedAt: Date.now()
+      }, { merge: true });
+    } catch (e) {}
+  };
+
+  MBHS.syncAbsentyHistoryToTeachers = async function () {
+    if (!MBHS.isMasterAdmin()) return;
+    try {
+      const active = (MBHS.state.teachers || []).filter(t => t.pdfTarget !== 'TRANSFERRED');
+      const batch = db.batch();
+      active.forEach(t => {
+        batch.set(MBHS.teacherSelfCol().doc(t.id), { absentyHistory: MBHS.buildTeacherAbsentyHistory(t.id) }, { merge: true });
+      });
+      await batch.commit();
+    } catch (e) {}
+  };
+
   /* ===== SCHOOL TEACHER SELF-PORTAL PUBLISHER ===== */
   MBHS.publishTeacherSelfPortals = async function (showAlert) {
     if (!MBHS.isMasterAdmin()) return;
@@ -627,6 +801,7 @@
             documents: Array.isArray(t.documents) ? t.documents : []
           },
           arrearData: ex.arrearData || (MBHS.state.arrears && MBHS.state.arrears[t.id]) || null,
+          absentyHistory: MBHS.buildTeacherAbsentyHistory(t.id),
           autoFillPatch: ex.autoFillPatch || null,
           pendingApproval: ex.pendingApproval || null,
           adminSyncedAt: Date.now()
@@ -642,7 +817,8 @@
         await batch.commit();
         synced++;
       }
-      if (showAlert) MBHS.showToast(`✅ ${synced} शिक्षकों का सेल्फ-पोर्टल (teacher.html) सिंक हो गया!`);
+      await MBHS.syncSchoolConfigToSelfPortal();
+      if (showAlert) MBHS.showToast(`✅ ${synced} शिक्षकों का सेल्फ-पोर्टल व प्रिंट लेआउट सिंक हो गया!`);
     } catch (err) {
       console.error('publishTeacherSelfPortals error:', err);
       if (showAlert) alert('सेल्फ-पोर्टल सिंक में त्रुटि आई — जांचें कि नए Firestore Rules पब्लिश हैं:\n' + (err.message || err));
@@ -794,9 +970,12 @@
           updatedAt: Date.now()
         });
         MBHS.setSyncPill('synced', '🟢 लाइव सिंक');
-        if (MBHS.isMasterAdmin() && MBHS.state.settings.staffConfig && MBHS.state.settings.staffConfig.staffPin) {
+        if (MBHS.isMasterAdmin()) {
           clearTimeout(MBHS.mirrorTimer);
-          MBHS.mirrorTimer = setTimeout(() => MBHS.publishStaffMirror(false), 900);
+          MBHS.mirrorTimer = setTimeout(() => {
+            MBHS.syncSchoolConfigToSelfPortal();
+            if (MBHS.state.settings.staffConfig && MBHS.state.settings.staffConfig.staffPin) MBHS.publishStaffMirror(false);
+          }, 900);
         }
       } catch (err) {
         console.error('Cloud save error:', err);
@@ -1253,6 +1432,7 @@
       items.push(`<button type="button" class="admin-menu-item" onclick="MBHS.goAdminPanel('rules')"><span>📋 Firebase Firestore Rules</span><span>🔑</span></button>`);
     }
     items.push(`<div class="admin-menu-sep"></div>`);
+    items.push(`<button type="button" class="admin-menu-item" onclick="MBHS.openShareLinksModal('teacher')"><span>📲 WhatsApp पर पोर्टल लिंक शेयर</span><span>↗️</span></button>`);
     items.push(`<a class="admin-menu-item" href="teacher.html" target="_blank"><span>🔗 स्कूल शिक्षक पोर्टल खोलें</span><span>↗️</span></a>`);
     items.push(`<a class="admin-menu-item" href="bihar-arrear.html" target="_blank"><span>🔗 अन्य विद्यालय एरियर पोर्टल</span><span>↗️</span></a>`);
 

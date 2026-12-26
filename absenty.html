@@ -14,7 +14,8 @@
   <script src="app-core.js"></script>
   <style id="dynamic-page-style">
     @page { size: A4 landscape; margin: 0.6cm 0.6cm 0.5cm 1.5cm; }
-
+  </style>
+  <style>
     :root {
       --pdf-right-cm: 0.6cm;
       --pdf-bottom-cm: 0.5cm;
@@ -44,8 +45,6 @@
     @media print {
       .right-guide, .bottom-guide { display: none !important; }
     }
-  </style>
-  <style>
     .subtabs {
       display: flex;
       flex-wrap: wrap;
@@ -616,7 +615,7 @@
         };
         if (MBHS.can('absentyEdit')) {
           if (MBHS.state.settings.masterLock !== 'FULL') {
-            list.forEach(t => { if (!t.locked && isAutoReplaceable(t.absenty)) t.absenty = String(newDays); });
+            list.forEach(t => { if (isAutoReplaceable(t.absenty)) t.absenty = String(newDays); });
           }
         } else if (MBHS.state.staffPermissions?.allowStaffEditAbsenty) {
           list.forEach(t => { if (isAutoReplaceable(t.absenty)) staffLocal.absenty[t.id] = String(newDays); });
@@ -642,14 +641,14 @@
       if (MBHS.can('absentyEdit')) {
         if (MBHS.state.settings.masterLock === 'FULL') { MBHS.showToast('🔒 पूर्ण लॉक चालू है'); return; }
         MBHS.pushUndo('Absenty सेट');
-        list.forEach(t => { if (!t.locked) t.absenty = val; });
+        list.forEach(t => { t.absenty = val; });
         MBHS.saveAdminState(true);
       } else {
         if (!MBHS.state.staffPermissions.allowStaffEditAbsenty) return;
         list.forEach(t => { staffLocal.absenty[t.id] = val; });
       }
       renderPDF();
-      MBHS.showToast(`सभी का Absenty "${val}" सेट किया गया`);
+      MBHS.showToast(`✅ ${list.length} शिक्षकों का Absenty "${val}" सेट हो गया`);
     }
 
     function saveCurrentStaffDraft() {
@@ -1168,16 +1167,21 @@
       const s = MBHS.state.settings;
       const label = prompt('इस मासिक आर्काइव का नाम लिखें (जैसे: दिसम्बर 2026):', `${s.month || 'माह'} 20${s.year || '26'}`);
       if (!label || !label.trim()) return;
-      const archId = 'arch_' + Date.now();
-      await MBHS.adminArchivesCol().doc(archId).set({
-        label: label.trim(),
-        savedAt: Date.now(),
-        bpscCount: MBHS.getOrderedTeachers('BPSC').length,
-        excCount: MBHS.getOrderedTeachers('EXC').length,
-        settings: JSON.parse(JSON.stringify(MBHS.state.settings)),
-        teachers: JSON.parse(JSON.stringify(MBHS.state.teachers))
-      });
-      MBHS.showToast(`📦 "${label.trim()}" आर्काइव सेव हो गया`);
+      try {
+        const archId = 'arch_' + Date.now();
+        await MBHS.adminArchivesCol().doc(archId).set({
+          label: label.trim(),
+          savedAt: Date.now(),
+          bpscCount: MBHS.getOrderedTeachers('BPSC').length,
+          excCount: MBHS.getOrderedTeachers('EXC').length,
+          settings: JSON.parse(JSON.stringify(MBHS.state.settings)),
+          teachers: JSON.parse(JSON.stringify(MBHS.state.teachers))
+        });
+        setTimeout(() => MBHS.syncAbsentyHistoryToTeachers(), 600);
+        MBHS.showToast(`📦 "${label.trim()}" आर्काइव सेव हो गया`);
+      } catch (err) {
+        alert('आर्काइव सेव करने में त्रुटि आई: ' + (err.message || err));
+      }
     }
 
     MBHS.boot('absenty', initPage, () => refreshAll());

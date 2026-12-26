@@ -350,6 +350,7 @@
           <button type="button" class="hub-btn master-only-btn" onclick="openAdminSection('staff')">🔐 स्टाफ PIN व अनुमतियाँ</button>
           <button type="button" class="hub-btn" onclick="openAdminSection('settings')">🏫 विद्यालय सेटिंग्स</button>
           <button type="button" class="hub-btn" onclick="openAdminSection('archives')">🗄️ आर्काइव <span class="hb-cnt" id="hb-arch">0</span></button>
+          <button type="button" class="hub-btn" style="background:rgba(22,163,74,0.35); border-color:rgba(134,239,172,0.55);" onclick="MBHS.openShareLinksModal('teacher')">📲 WhatsApp लिंक शेयर</button>
           <button type="button" class="hub-btn master-only-btn" onclick="openAdminSection('rules')">📋 Firestore Rules</button>
         </div>
       </div>
@@ -878,45 +879,47 @@
       <p style="font-size:0.8rem; color:var(--muted); margin:0 0 8px;">
         नीचे दिए गए Rules को Firebase Console → Cloud Firestore → Rules में पेस्ट करें (<strong>YOUR_ADMIN_PIN</strong> और <strong>YOUR_STAFF_PIN</strong> की जगह अपने दोनों PIN लिखकर Publish करें):
       </p>
-      <pre id="rules-code" style="background:#0f172a; color:#e2e8f0; padding:12px; border-radius:10px; font-size:0.76rem; overflow-x:auto; line-height:1.45;">rules_version = '2';
+      <pre id="rules-code" style="background:#0f172a; color:#e2e8f0; padding:12px; border-radius:10px; font-size:0.75rem; overflow-x:auto; line-height:1.45;">rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ===== केवल इन 4 लाइनों में अपने असली मान लिखें =====
+    function adminPin()     { return 'YOUR_ADMIN_PIN'; }
+    function staffPin()     { return 'YOUR_STAFF_PIN'; }
+    function masterEmail()  { return 'YOUR_MASTER_EMAIL'; }   // छोटे अक्षरों (lowercase) में
+    function coAdminEmail() { return 'YOUR_COADMIN_EMAIL'; }  // न हो तो 'none@invalid.local'
+
     function isMasterAuth() {
-      return request.auth != null &amp;&amp; request.auth.token.email.lower() == 'YOUR_MASTER_EMAIL';
+      return request.auth != null &amp;&amp; request.auth.token.email.lower() == masterEmail();
     }
     function isCoAdminAuth() {
-      return request.auth != null &amp;&amp; request.auth.token.email.lower() == 'YOUR_COADMIN_EMAIL';
+      return request.auth != null &amp;&amp; request.auth.token.email.lower() == coAdminEmail();
     }
 
-    // 1A. Immutable Activity Logs (Co-Admin can ONLY create; Master can read/delete)
+    // 1A. Immutable Activity Logs (Co-Admin केवल create; edit कोई नहीं; read/delete केवल Master)
     match /mbhs_absentee/{pin}/activity_logs/{logId} {
-      allow create: if pin == 'YOUR_ADMIN_PIN';
-      allow read, delete: if pin == 'YOUR_ADMIN_PIN' &amp;&amp; isMasterAuth();
+      allow create: if pin == adminPin();
+      allow read, delete: if pin == adminPin() &amp;&amp; isMasterAuth();
       allow update: if false;
     }
 
-    // 1B. Admin &amp; Co-Admin Main School Vault (excluding activity_logs)
+    // 1B. Admin &amp; Co-Admin Main School Vault (portal, archives, reports, arrears)
     match /mbhs_absentee/{pin}/{col}/{docId} {
-      allow read, write: if pin == 'YOUR_ADMIN_PIN' &amp;&amp; col != 'activity_logs';
+      allow read, write: if pin == adminPin() &amp;&amp; col != 'activity_logs';
     }
 
-    // 2. Staff View Mirror (Read-Only for Staff; Admin writes via atomic batch)
-    match /mbhs_staff/{staffPin}/mirror/data {
-      allow read: if staffPin == 'YOUR_STAFF_PIN';
-      allow create: if staffPin == 'YOUR_STAFF_PIN'
-        &amp;&amp; existsAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce)
-        &amp;&amp; getAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce).data.nonce == request.resource.data.syncNonce;
-      allow update: if staffPin == 'YOUR_STAFF_PIN'
-        &amp;&amp; (!('syncNonce' in resource.data) || request.resource.data.syncNonce != resource.data.syncNonce)
-        &amp;&amp; getAfter(/databases/$(database)/documents/mbhs_absentee/YOUR_ADMIN_PIN/portal/sync_nonce).data.nonce == request.resource.data.syncNonce;
+    // 2. Staff View Mirror (Staff केवल पढ़ सके; Master Auth सीधे लिख सके)
+    match /mbhs_staff/{sPin}/mirror/data {
+      allow read: if sPin == staffPin();
+      allow write: if isMasterAuth() || (sPin == staffPin()
+        &amp;&amp; getAfter(/databases/$(database)/documents/mbhs_absentee/$(adminPin())/portal/sync_nonce).data.nonce == request.resource.data.syncNonce);
     }
 
     // 3. Staff Optional Monthly Draft
-    match /mbhs_staff/{staffPin}/draft/monthly {
-      allow read, write: if staffPin == 'YOUR_STAFF_PIN';
+    match /mbhs_staff/{sPin}/draft/monthly {
+      allow read, write: if sPin == staffPin() || isMasterAuth();
     }
 
-    // 4. School Teachers Self-Service Portal (Isolated per teacher; list ONLY for Master/Co-Admin)
+    // 4. School Teachers Self-Service Portal (हर शिक्षक केवल अपना doc; list केवल Master/Co-Admin)
     match /mbhs_school_self/{teacherId} {
       allow get, update: if true;
       allow list: if isMasterAuth() || isCoAdminAuth();
@@ -928,7 +931,7 @@ service cloud.firestore {
       allow create, delete: if isMasterAuth();
     }
 
-    // 5. External Bihar Public Arrear Portal (Individual get/create/update; list ONLY for Master/Co-Admin)
+    // 5. External Bihar Public Arrear Portal (व्यक्तिगत रिकॉर्ड; पूरी सूची केवल Master/Co-Admin)
     match /public_arrear_users/{userKey} {
       allow get, create, update: if true;
       allow list: if isMasterAuth() || isCoAdminAuth();
@@ -1159,7 +1162,7 @@ service cloud.firestore {
               <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${status}</td>
               <td style="padding:6px; border-bottom:1px solid #e2e8f0;">${en ? '🟢 चालू' : '🔴 बंद'}</td>
               <td style="padding:6px; border-bottom:1px solid #e2e8f0; display:flex; gap:4px; flex-wrap:wrap;">
-                ${MBHS.isMasterAdmin() ? `<button class="btn btn-light btn-xs" onclick="adminResetTeacherPin('${MBHS.esc(t.id)}')">🔄 PIN रीसेट</button><button class="btn btn-light btn-xs" onclick="adminToggleTeacherSelf('${MBHS.esc(t.id)}', ${!en})">${en ? '🚫 बंद' : '✅ चालू'}</button>` : '—'}
+                ${MBHS.isMasterAdmin() ? `<button class="btn btn-exc btn-xs" style="background:#16a34a;" onclick="adminShareTeacherWA('${MBHS.esc(t.id)}')" title="WhatsApp पर लिंक भेजें">📲 WA</button><button class="btn btn-light btn-xs" onclick="adminResetTeacherPin('${MBHS.esc(t.id)}')">🔄 PIN रीसेट</button><button class="btn btn-light btn-xs" onclick="adminToggleTeacherSelf('${MBHS.esc(t.id)}', ${!en})">${en ? '🚫 बंद' : '✅ चालू'}</button>` : '—'}
               </td>
             </tr>`;
         }).join('');
@@ -1214,6 +1217,10 @@ service cloud.firestore {
       MBHS.showToast('✕ पेंडिंग अपडेट हटा दिया गया');
     }
 
+    function adminShareTeacherWA(tid) {
+      const t = MBHS.state.teachers.find(x => x.id === tid);
+      if (t) MBHS.shareTeacherWhatsApp(t);
+    }
     function adminResetTeacherPin(tid) {
       const t = MBHS.state.teachers.find(x => x.id === tid);
       if (t && confirm(`${t.name} का सेल्फ-पोर्टल PIN डिफ़ॉल्ट पर रीसेट करें?`)) MBHS.resetTeacherSelfPin(t);
@@ -2209,15 +2216,20 @@ service cloud.firestore {
       const s = MBHS.state.settings;
       const label = prompt('इस मासिक आर्काइव का नाम लिखें:', `${s.month || 'माह'} 20${s.year || '26'}`);
       if (!label || !label.trim()) return;
-      await MBHS.adminArchivesCol().doc('arch_' + Date.now()).set({
-        label: label.trim(),
-        savedAt: Date.now(),
-        bpscCount: MBHS.getOrderedTeachers('BPSC').length,
-        excCount: MBHS.getOrderedTeachers('EXC').length,
-        settings: JSON.parse(JSON.stringify(MBHS.state.settings)),
-        teachers: JSON.parse(JSON.stringify(MBHS.state.teachers))
-      });
-      MBHS.showToast(`📦 "${label.trim()}" सेव हो गया`);
+      try {
+        await MBHS.adminArchivesCol().doc('arch_' + Date.now()).set({
+          label: label.trim(),
+          savedAt: Date.now(),
+          bpscCount: MBHS.getOrderedTeachers('BPSC').length,
+          excCount: MBHS.getOrderedTeachers('EXC').length,
+          settings: JSON.parse(JSON.stringify(MBHS.state.settings)),
+          teachers: JSON.parse(JSON.stringify(MBHS.state.teachers))
+        });
+        setTimeout(() => MBHS.syncAbsentyHistoryToTeachers(), 600);
+        MBHS.showToast(`📦 "${label.trim()}" सेव हो गया`);
+      } catch (err) {
+        alert('आर्काइव सेव करने में त्रुटि आई: ' + (err.message || err));
+      }
     }
 
     function renderArchives() {

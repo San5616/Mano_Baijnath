@@ -17,6 +17,22 @@
     @page { size: A4 landscape; margin: 0.6cm 0.6cm 0.6cm 1.5cm; }
   </style>
   <style>
+    :root { --pdf-right-cm: 0.6cm; --pdf-bottom-cm: 0.6cm; }
+    .pdf-sheet { padding: var(--pdf-top-cm) var(--pdf-right-cm) var(--pdf-bottom-cm) var(--pdf-left-cm) !important; }
+    .right-guide {
+      position: absolute; top: 0; bottom: 0; right: 0; width: var(--pdf-right-cm);
+      background: repeating-linear-gradient(45deg, rgba(109, 40, 217, 0.05), rgba(109, 40, 217, 0.05) 4px, transparent 4px, transparent 9px);
+      border-left: 1.5px dashed #8b5cf6; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .right-guide span { writing-mode: vertical-rl; font-size: 0.62rem; font-weight: 700; color: #6d28d9; white-space: nowrap; }
+    .bottom-guide {
+      position: absolute; bottom: 0; left: 0; right: 0; height: var(--pdf-bottom-cm);
+      background: repeating-linear-gradient(-45deg, rgba(217, 119, 6, 0.05), rgba(217, 119, 6, 0.05) 4px, transparent 4px, transparent 9px);
+      border-top: 1.5px dashed #f59e0b; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .bottom-guide span { font-size: 0.62rem; font-weight: 700; color: #b45309; }
     .builder-layout {
       display: grid;
       grid-template-columns: 330px 1fr;
@@ -93,6 +109,7 @@
       .builder-layout { display: block !important; }
       #pb-sidebar { display: none !important; }
       table.pb-table th { background: #fff !important; }
+      .right-guide, .bottom-guide { display: none !important; }
     }
   </style>
 </head>
@@ -184,7 +201,9 @@
       orientation: 'landscape', // 'landscape' | 'portrait'
       paper: 'A4',
       leftCm: 1.5,
+      rightCm: 0.6,
       topCm: 0.6,
+      bottomCm: 0.6,
       fontSize: 9.0,
       headerSize: 12.5,
       rowHeight: 26
@@ -305,6 +324,20 @@
           <button class="btn btn-light btn-sm" onclick="adj('topCm', 0.5, 0, 4)">T+</button>
         </div>
 
+        <div class="ctrl-group" style="background:#f5f3ff; border-color:#c4b5fd;">
+          <span>दायाँ:</span>
+          <button class="btn btn-light btn-sm" onclick="adj('rightCm', -0.2, 0, 4)">R-</button>
+          <span class="ctrl-val">${(cfg.rightCm ?? 0.6).toFixed(1)}cm</span>
+          <button class="btn btn-light btn-sm" onclick="adj('rightCm', 0.2, 0, 4)">R+</button>
+        </div>
+
+        <div class="ctrl-group" style="background:#fffbeb; border-color:#fcd34d;">
+          <span>नीचे:</span>
+          <button class="btn btn-light btn-sm" onclick="adj('bottomCm', -0.2, 0, 4)">B-</button>
+          <span class="ctrl-val">${(cfg.bottomCm ?? 0.6).toFixed(1)}cm</span>
+          <button class="btn btn-light btn-sm" onclick="adj('bottomCm', 0.2, 0, 4)">B+</button>
+        </div>
+
         <div class="ctrl-group">
           <span>फ़ॉन्ट:</span>
           <button class="btn btn-light btn-sm" onclick="adj('fontSize', -0.5, 6, 14)">A-</button>
@@ -356,11 +389,14 @@
       root.setProperty('--pdf-font-size', cfg.fontSize + 'pt');
       root.setProperty('--pdf-header-size', cfg.headerSize + 'pt');
       root.setProperty('--pdf-row-height', cfg.rowHeight + 'px');
+      const rCm = Number(cfg.rightCm ?? 0.6), bCm = Number(cfg.bottomCm ?? 0.6);
       root.setProperty('--pdf-left-cm', cfg.leftCm + 'cm');
+      root.setProperty('--pdf-right-cm', rCm + 'cm');
       root.setProperty('--pdf-top-cm', cfg.topCm + 'cm');
+      root.setProperty('--pdf-bottom-cm', bCm + 'cm');
 
       document.getElementById('pb-page-style').textContent =
-        `@page { size: ${cfg.paper} ${cfg.orientation}; margin: ${cfg.topCm}cm 0.6cm 0.6cm ${cfg.leftCm}cm; }`;
+        `@page { size: ${cfg.paper} ${cfg.orientation}; margin: ${cfg.topCm}cm ${rCm}cm ${bCm}cm ${cfg.leftCm}cm; }`;
 
       const activeCols = columns.filter(c => c.checked);
       const rows = getRows();
@@ -371,11 +407,13 @@
       const showSign = document.getElementById('pb-show-sign').checked;
 
       const lGuide = cfg.leftCm >= 0.5 ? `<div class="binding-guide no-print"><span>बायाँ (${cfg.leftCm.toFixed(1)}cm)</span></div>` : '';
+      const rGuide = rCm >= 0.5 ? `<div class="right-guide no-print"><span>दायाँ (${rCm.toFixed(1)}cm)</span></div>` : '';
       const tGuide = cfg.topCm >= 0.5 ? `<div class="top-guide no-print"><span>ऊपर (${cfg.topCm.toFixed(1)}cm)</span></div>` : '';
+      const bGuide = bCm >= 0.5 ? `<div class="bottom-guide no-print"><span>नीचे (${bCm.toFixed(1)}cm)</span></div>` : '';
 
       document.getElementById('pb-preview').innerHTML = `
         <div class="pdf-sheet ${cfg.orientation === 'portrait' ? 'portrait' : ''}">
-          ${lGuide}${tGuide}
+          ${lGuide}${rGuide}${tGuide}${bGuide}
           <div class="page-tag no-print">${rows.length} शिक्षक • ${activeCols.length} कॉलम • ${cfg.orientation}</div>
           ${showHdr ? `
             <div class="pb-hdr-box">

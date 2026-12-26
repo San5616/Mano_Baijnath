@@ -743,3 +743,12 @@ body.pdf-capturing .sheet-scale-wrap .pdf-sheet {
     margin: 0 !important;
   }
 }
+
+/* V11.2: Zero border/shadow/min-height during html2canvas PDF capture (no phantom left/right lines!) */
+body.pdf-capturing .pdf-sheet,
+body.pdf-capturing .pdf-sheet.portrait,
+body.pdf-capturing .pdf-sheet.paper-letter {
+  border: none !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+}
